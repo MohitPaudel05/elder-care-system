@@ -1,5 +1,7 @@
+using ElderCare.Application.Features.Auth;
 using ElderCare.Infrastructure.Identity;
 using ElderCare.Infrastructure.Persistence;
+using ElderCare.Infrastructure.Persistence.Seed;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,6 +18,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
 
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(JwtSettings.FromConfiguration(configuration));
 
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
@@ -27,6 +30,10 @@ public static class DependencyInjection
         })
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>();
+
+        services.AddScoped<JwtTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IdentitySeeder>();
 
         return services;
     }
