@@ -1,4 +1,6 @@
 using ElderCare.Api.Middleware;
+using ElderCare.Infrastructure;
+
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -13,6 +15,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
