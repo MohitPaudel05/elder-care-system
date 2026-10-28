@@ -15,6 +15,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             ForbiddenException => (StatusCodes.Status403Forbidden, "Access denied"),
             FluentValidation.ValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
             UnauthorizedException => (StatusCodes.Status401Unauthorized, "Authentication failed"),
+            ConflictException => (StatusCodes.Status409Conflict, "Conflict"),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
         };
 

@@ -2,6 +2,7 @@ using ElderCare.Application.Features.Auth;
 using ElderCare.Infrastructure.Identity;
 using ElderCare.Infrastructure.Persistence;
 using ElderCare.Infrastructure.Persistence.Seed;
+using ElderCare.Application.Features.Users;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,7 @@ public static class DependencyInjection
 
         services.AddScoped<JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IdentitySeeder>();
 
         return services;
