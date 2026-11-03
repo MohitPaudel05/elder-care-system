@@ -1,9 +1,11 @@
 using ElderCare.Application.Features.Auth;
+using ElderCare.Application.Features.Users;
+using ElderCare.Application.Interfaces.External;
+using ElderCare.Application.Interfaces.Repositories;
 using ElderCare.Infrastructure.Identity;
 using ElderCare.Infrastructure.Persistence;
 using ElderCare.Infrastructure.Persistence.Seed;
-using ElderCare.Application.Features.Users;
-
+using ElderCare.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,17 +27,21 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
         services.AddIdentityCore<ApplicationUser>(options =>
-        {
-            options.Password.RequiredLength = 8;
-            options.User.RequireUniqueEmail = true;
-        })
+            {
+                options.Password.RequiredLength = 8;
+                options.User.RequireUniqueEmail = true;
+            })
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<AppDbContext>();
 
         services.AddScoped<JwtTokenService>();
+        services.AddScoped<ITokenService>(sp => sp.GetRequiredService<JwtTokenService>());
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IdentitySeeder>();
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IIdentityService, IdentityService>();
 
         return services;
     }
