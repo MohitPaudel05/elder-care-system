@@ -4,14 +4,22 @@ using ElderCare.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using ElderCare.Domain.Entities;
 
 namespace ElderCare.Infrastructure.Persistence;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider)
     : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
 {
+    public DbSet<Elderly> ElderlyProfiles => Set<Elderly>();
+    public DbSet<FamilyElderly> FamilyElderlyLinks => Set<FamilyElderly>();
+
+
+
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        
         base.OnModelCreating(builder);
 
         // Clean table names instead of the AspNet* defaults
