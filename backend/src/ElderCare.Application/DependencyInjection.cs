@@ -14,6 +14,8 @@ public static class DependencyInjection
 
         services.AddScoped<IRegistrationService, RegistrationService>();
 
+        services.AddScoped<IElderlyService, ElderlyService>();
+
         return services;
     }
 }

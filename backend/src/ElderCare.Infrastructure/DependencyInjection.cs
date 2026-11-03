@@ -9,6 +9,8 @@ using ElderCare.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ElderCare.Application.Interfaces.Repositories;
+using ElderCare.Infrastructure.Repositories;
 
 namespace ElderCare.Infrastructure;
 
@@ -42,6 +44,8 @@ public static class DependencyInjection
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddScoped<IElderlyRepository, ElderlyRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
     }
