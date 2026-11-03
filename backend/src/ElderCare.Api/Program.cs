@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using ElderCare.Api.Extensions;
 using ElderCare.Api.Middleware;
 using ElderCare.Api.Services;
@@ -5,9 +6,8 @@ using ElderCare.Application;
 using ElderCare.Application.Common.Abstractions;
 using ElderCare.Infrastructure;
 using ElderCare.Infrastructure.Persistence.Seed;
-
+using Microsoft.AspNetCore.RateLimiting;
 using Scalar.AspNetCore;
-
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +27,20 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUserService>();
 builder.Services.AddJwtAuthentication(builder.Configuration);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
@@ -50,6 +64,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
