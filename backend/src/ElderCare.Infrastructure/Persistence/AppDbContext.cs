@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
 {
     public DbSet<Elderly> ElderlyProfiles => Set<Elderly>();
     public DbSet<FamilyElderly> FamilyElderlyLinks => Set<FamilyElderly>();
+    public DbSet<EmergencyContact> EmergencyContacts => Set<EmergencyContact>();
 
 
 

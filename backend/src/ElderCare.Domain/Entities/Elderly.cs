@@ -18,6 +18,7 @@ public class Elderly : BaseEntity, ISoftDeletable
     public DateTimeOffset? DeletedAt { get; private set; }
 
     public List<FamilyElderly> Links { get; } = [];
+    public List<EmergencyContact> EmergencyContacts { get; } = [];
 
     public void SoftDelete(DateTimeOffset now)
     {

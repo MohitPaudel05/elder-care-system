@@ -92,6 +92,59 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                     b.ToTable("elderly", (string)null);
                 });
 
+            modelBuilder.Entity("ElderCare.Domain.Entities.EmergencyContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ElderlyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("elderly_id");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_primary");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone_number");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer")
+                        .HasColumnName("priority");
+
+                    b.Property<string>("Relationship")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("relationship");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_emergency_contacts");
+
+                    b.HasIndex("ElderlyId")
+                        .HasDatabaseName("ix_emergency_contacts_elderly_id");
+
+                    b.ToTable("emergency_contacts", (string)null);
+                });
+
             modelBuilder.Entity("ElderCare.Domain.Entities.FamilyElderly", b =>
                 {
                     b.Property<Guid>("Id")
@@ -393,6 +446,18 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("ElderCare.Domain.Entities.EmergencyContact", b =>
+                {
+                    b.HasOne("ElderCare.Domain.Entities.Elderly", "Elderly")
+                        .WithMany("EmergencyContacts")
+                        .HasForeignKey("ElderlyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_emergency_contacts_elderly_profiles_elderly_id");
+
+                    b.Navigation("Elderly");
+                });
+
             modelBuilder.Entity("ElderCare.Domain.Entities.FamilyElderly", b =>
                 {
                     b.HasOne("ElderCare.Domain.Entities.Elderly", "Elderly")
@@ -471,6 +536,8 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("ElderCare.Domain.Entities.Elderly", b =>
                 {
+                    b.Navigation("EmergencyContacts");
+
                     b.Navigation("Links");
                 });
 #pragma warning restore 612, 618
