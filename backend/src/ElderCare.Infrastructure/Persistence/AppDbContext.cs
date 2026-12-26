@@ -16,6 +16,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
     public DbSet<EmergencyContact> EmergencyContacts => Set<EmergencyContact>();
     public DbSet<NurseProfile> NurseProfiles => Set<NurseProfile>();
     public DbSet<NurseAssignment> NurseAssignments => Set<NurseAssignment>();
+    public DbSet<Visit> Visits => Set<Visit>();
+    public DbSet<HealthVitals> HealthVitals => Set<HealthVitals>();
 
 
 

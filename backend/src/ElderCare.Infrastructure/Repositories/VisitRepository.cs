@@ -1,0 +1,77 @@
+using ElderCare.Application.Interfaces.Repositories;
+using ElderCare.Domain.Entities;
+using ElderCare.Domain.Enums;
+using ElderCare.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace ElderCare.Infrastructure.Repositories;
+
+public class VisitRepository(AppDbContext db) : IVisitRepository
+{
+    public Task<Visit?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+        db.Visits
+            .Include(v => v.Vitals)
+            .FirstOrDefaultAsync(v => v.Id == id, ct);
+
+    public Task<List<Visit>> ListByNurseAsync(
+        Guid nurseId,
+        VisitStatus? status = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        CancellationToken ct = default)
+    {
+        var query = db.Visits.Include(v => v.Vitals).Where(v => v.NurseId == nurseId);
+
+        if (status.HasValue)
+            query = query.Where(v => v.Status == status.Value);
+
+        if (fromDate.HasValue)
+            query = query.Where(v => v.ScheduledDate >= fromDate.Value);
+
+        if (toDate.HasValue)
+            query = query.Where(v => v.ScheduledDate <= toDate.Value);
+
+        return query.OrderByDescending(v => v.ScheduledDate).ThenByDescending(v => v.VisitedAt).ToListAsync(ct);
+    }
+
+    public Task<List<Visit>> ListByElderlyAsync(
+        Guid elderlyId,
+        VisitStatus? status = null,
+        CancellationToken ct = default)
+    {
+        var query = db.Visits.Include(v => v.Vitals).Where(v => v.ElderlyId == elderlyId);
+
+        if (status.HasValue)
+            query = query.Where(v => v.Status == status.Value);
+
+        return query.OrderByDescending(v => v.ScheduledDate).ThenByDescending(v => v.VisitedAt).ToListAsync(ct);
+    }
+
+    public Task<Visit?> GetLatestCompletedForElderlyAsync(Guid elderlyId, CancellationToken ct = default) =>
+        db.Visits
+            .Include(v => v.Vitals)
+            .Where(v => v.ElderlyId == elderlyId && v.Status == VisitStatus.Completed)
+            .OrderByDescending(v => v.VisitedAt ?? v.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<List<HealthVitals>> GetVitalsHistoryForElderlyAsync(
+        Guid elderlyId, int count = 30, CancellationToken ct = default) =>
+        db.HealthVitals
+            .Where(h => h.ElderlyId == elderlyId)
+            .OrderByDescending(h => h.RecordedAt)
+            .Take(count)
+            .ToListAsync(ct);
+
+    public Task<bool> ExistsScheduledVisitAsync(
+        Guid elderlyId, Guid nurseId, DateOnly scheduledDate, CancellationToken ct = default) =>
+        db.Visits.AnyAsync(
+            v => v.ElderlyId == elderlyId &&
+                 v.NurseId == nurseId &&
+                 v.ScheduledDate == scheduledDate &&
+                 v.Status != VisitStatus.Cancelled,
+            ct);
+
+    public void Add(Visit visit) => db.Visits.Add(visit);
+
+    public void AddRange(IEnumerable<Visit> visits) => db.Visits.AddRange(visits);
+}
