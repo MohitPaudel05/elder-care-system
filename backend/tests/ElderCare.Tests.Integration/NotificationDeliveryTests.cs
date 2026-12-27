@@ -44,6 +44,28 @@ public class NotificationDeliveryTests
         env.UserId = nurse;
         await Should.ThrowAsync<NotFoundException>(() => inbox.MarkReadAsync(alert.Id, default));
         (await db.Visits.CountAsync()).ShouldBe(3);
+        db.FamilyElderlyLinks.Remove(parent.Links.Single());
+        await db.SaveChangesAsync();
+        env.UserId = owner;
+        (await inbox.CountUnreadAsync(default)).ShouldBe(0);
+        var sender = new FakeMail();
+        var delivery = new NotificationProcessor(db, sender, TimeProvider.System);
+        foreach (var row in await db.Notifications.Where(n => n.Channel == "Email").ToListAsync())
+            row.NextAttemptAt = null;
+        await db.SaveChangesAsync();
+        while (await delivery.DeliverNextAsync(default)) { }
+        sender.Sent.ShouldBe(1);
+        (await db.Notifications.CountAsync(n => n.Status == "Suppressed")).ShouldBe(2);
+    }
+
+    private sealed class FakeMail : ElderCare.Application.Interfaces.External.IEmailNotificationService
+    {
+        public int Sent { get; private set; }
+        public Task SendAsync(string recipient, Guid id, CancellationToken ct)
+        {
+            Sent++;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FailedMail : ElderCare.Application.Interfaces.External.IEmailNotificationService
