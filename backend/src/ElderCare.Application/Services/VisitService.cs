@@ -3,7 +3,6 @@ using ElderCare.Application.Common.Constants;
 using ElderCare.Application.Common.Exceptions;
 using ElderCare.Application.Features.Visits;
 using ElderCare.Application.Features.Users;
-using ElderCare.Application.Interfaces.External;
 using ElderCare.Application.Interfaces.Repositories;
 using ElderCare.Application.Interfaces.Services;
 using ElderCare.Domain.Entities;
@@ -20,7 +19,6 @@ public class VisitService(
     IUnitOfWork unitOfWork,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
-    IEmailNotificationService emailService,
     IValidator<CompleteVisitRequest> completeValidator,
     IValidator<CreateAdHocVisitRequest> adHocValidator,
     IValidator<CancelVisitRequest> cancelValidator) : IVisitService
@@ -63,9 +61,6 @@ public class VisitService(
         var parent = await elderly.GetByIdAsync(visit.ElderlyId, ct);
         var nurseUser = await userManagement.GetAsync(visit.NurseId, ct);
         var response = ToResponse(visit, parent?.FullName ?? "Unknown", nurseUser.FullName);
-
-        if (visit.RequiresAttention)
-            await NotifyAfterSaveAsync(visit.ElderlyId, ct);
 
         return response;
     }
@@ -113,9 +108,6 @@ public class VisitService(
 
         var nurseUser = await userManagement.GetAsync(nurseId, ct);
         var response = ToResponse(visit, parent.FullName, nurseUser.FullName);
-
-        if (visit.RequiresAttention)
-            await NotifyAfterSaveAsync(visit.ElderlyId, ct);
 
         return response;
     }
@@ -228,19 +220,6 @@ public class VisitService(
             v.TemperatureCelsius,
             v.SpO2,
             v.WeightKg)).ToList();
-    }
-
-    private async Task NotifyAfterSaveAsync(Guid elderlyId, CancellationToken ct)
-    {
-        try
-        {
-            await emailService.SendAttentionAlertAsync(elderlyId, ct);
-        }
-        catch (Exception)
-        {
-            // The visit is committed. Provider exceptions may contain recipient or clinical data.
-            System.Diagnostics.Trace.TraceWarning("Email notification failed after saving the visit.");
-        }
     }
 
     private async Task EnsureAccessToElderlyAsync(Guid elderlyId, CancellationToken ct)

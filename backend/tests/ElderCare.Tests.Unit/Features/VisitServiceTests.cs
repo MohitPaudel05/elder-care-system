@@ -3,7 +3,6 @@ using ElderCare.Application.Common.Constants;
 using ElderCare.Application.Common.Exceptions;
 using ElderCare.Application.Features.Users;
 using ElderCare.Application.Features.Visits;
-using ElderCare.Application.Interfaces.External;
 using ElderCare.Application.Interfaces.Repositories;
 using ElderCare.Application.Services;
 using ElderCare.Domain.Entities;
@@ -22,7 +21,6 @@ public class VisitServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly TimeProvider _timeProvider = TimeProvider.System;
-    private readonly IEmailNotificationService _emailService = Substitute.For<IEmailNotificationService>();
     private readonly CompleteVisitRequestValidator _completeValidator = new();
     private readonly CreateAdHocVisitRequestValidator _adHocValidator = new();
     private readonly CancelVisitRequestValidator _cancelValidator = new();
@@ -36,7 +34,6 @@ public class VisitServiceTests
             _unitOfWork,
             _currentUser,
             _timeProvider,
-            _emailService,
             _completeValidator,
             _adHocValidator,
             _cancelValidator);
@@ -133,7 +130,7 @@ public class VisitServiceTests
     }
 
     [Fact]
-    public async Task CompleteVisit_WhenValidWithAttention_DispatchesEmailAlert()
+    public async Task CompleteVisit_WhenValidWithAttention_PersistsFlagForWorker()
     {
         var nurseId = Guid.NewGuid();
         var elderlyId = Guid.NewGuid();
@@ -174,7 +171,6 @@ public class VisitServiceTests
         response.Vitals.SystolicBp.ShouldBe(160);
         response.Vitals.BloodSugar.ShouldBe(210);
 
-        await _emailService.Received(1).SendAttentionAlertAsync(elderlyId, Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -220,19 +216,16 @@ public class VisitServiceTests
         visit.Status.ShouldBe(status);
         visit.Observations.ShouldBe("Original");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        _emailService.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task NotificationFailure_PreservesCompletedResponse(bool adHoc)
+    public async Task FlaggedVisit_SavesWithoutDeliveryDependency(bool adHoc)
     {
         var visit = SetupNurseVisit();
         _assignments.CoversVisitAsync(visit.ElderlyId, visit.NurseId, Arg.Any<DateOnly>(), Arg.Any<DateOnly>())
             .Returns(true);
-        _emailService.SendAttentionAlertAsync(visit.ElderlyId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new InvalidOperationException("Delivery failed")));
         var service = CreateService();
         var time = DateTimeOffset.UtcNow.AddMinutes(-1);
 
@@ -242,22 +235,17 @@ public class VisitServiceTests
 
         result.Status.ShouldBe("Completed");
         result.RequiresAttention.ShouldBeTrue();
-        Received.InOrder(() =>
-        {
-            _ = _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
-            _ = _emailService.SendAttentionAlertAsync(visit.ElderlyId, Arg.Any<CancellationToken>());
-        });
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task SaveConflict_PropagatesWithoutSendingAlert()
+    public async Task SaveConflict_Propagates()
     {
         var visit = SetupNurseVisit();
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromException<int>(new ConflictException("Concurrent update")));
         await Should.ThrowAsync<ConflictException>(() => CreateService().CompleteVisitAsync(
             visit.Id, new(null, null, null, true, "Review", null)));
-        _emailService.ReceivedCalls().ShouldBeEmpty();
     }
 
     private Visit SetupNurseVisit()
