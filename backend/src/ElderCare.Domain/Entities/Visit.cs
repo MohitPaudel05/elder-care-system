@@ -21,6 +21,7 @@ public class Visit : BaseEntity
     public bool RequiresAttention { get; set; }
     public string? AttentionDetails { get; set; }
 
+    public bool AlertsQueued { get; set; }
     public HealthVitals? Vitals { get; set; }
 
     public bool TryComplete(
