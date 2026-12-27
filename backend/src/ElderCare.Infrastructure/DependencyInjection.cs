@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<INurseProfileRepository, NurseProfileRepository>();
         services.AddScoped<INurseAssignmentRepository, NurseAssignmentRepository>();
         services.AddScoped<IVisitRepository, VisitRepository>();
+        services.AddScoped<IAdminReports, AdminReports>();
         services.AddScoped<INotificationInbox, NotificationInbox>();
         services.AddScoped<NotificationProcessor>();
         services.AddHostedService<NotificationWorker>();
