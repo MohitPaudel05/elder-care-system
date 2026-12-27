@@ -70,6 +70,8 @@ public class ElderlyService(
     {
         // Ownership first, so a stranger gets 404 regardless of what they send
         var entity = await GetAccessibleAsync(id, ct);
+        if (currentUser.Role == Roles.Family && !entity.Links.Any(l => l.UserId == RequireUserId() && l.IsPrimary))
+            throw new ForbiddenException("Only the primary family member can edit this profile.");
         await updateValidator.ValidateAndThrowAsync(request, ct);
 
         Apply(entity, request);

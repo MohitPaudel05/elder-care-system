@@ -22,7 +22,7 @@ public class EmergencyContactService(
     public async Task<EmergencyContactResponse> CreateAsync(
         Guid elderlyId, CreateEmergencyContactRequest request, CancellationToken ct = default)
     {
-        await EnsureAccessAsync(elderlyId, ct);
+        await EnsureAccessAsync(elderlyId, ct, write: true);
         await createValidator.ValidateAndThrowAsync(request, ct);
 
         var existingCount = await emergencyContacts.CountByElderlyIdAsync(elderlyId, ct);
@@ -69,7 +69,7 @@ public class EmergencyContactService(
     public async Task<EmergencyContactResponse> UpdateAsync(
         Guid elderlyId, Guid contactId, UpdateEmergencyContactRequest request, CancellationToken ct = default)
     {
-        await EnsureAccessAsync(elderlyId, ct);
+        await EnsureAccessAsync(elderlyId, ct, write: true);
         await updateValidator.ValidateAndThrowAsync(request, ct);
 
         var contact = await emergencyContacts.GetByIdAsync(contactId, ct);
@@ -94,7 +94,7 @@ public class EmergencyContactService(
     public async Task DeleteAsync(
         Guid elderlyId, Guid contactId, CancellationToken ct = default)
     {
-        await EnsureAccessAsync(elderlyId, ct);
+        await EnsureAccessAsync(elderlyId, ct, write: true);
         var contact = await emergencyContacts.GetByIdAsync(contactId, ct);
         if (contact == null || contact.ElderlyId != elderlyId)
             throw new NotFoundException("Emergency contact not found.");
@@ -103,7 +103,7 @@ public class EmergencyContactService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
-    private async Task EnsureAccessAsync(Guid elderlyId, CancellationToken ct)
+    private async Task EnsureAccessAsync(Guid elderlyId, CancellationToken ct, bool write = false)
     {
         var userId = RequireUserId();
         var entity = currentUser.Role switch
@@ -115,6 +115,8 @@ public class EmergencyContactService(
 
         if (entity == null)
             throw new NotFoundException("Parent not found.");
+        if (write && !entity.Links.Any(l => l.UserId == userId && l.IsPrimary))
+            throw new ForbiddenException("Only the primary family member can edit contacts.");
     }
 
     private Guid RequireUserId() =>
