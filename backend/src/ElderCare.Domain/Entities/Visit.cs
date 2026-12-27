@@ -23,7 +23,7 @@ public class Visit : BaseEntity
 
     public HealthVitals? Vitals { get; set; }
 
-    public void Complete(
+    public bool TryComplete(
         DateTimeOffset visitedAt,
         string? generalCondition,
         string? observations,
@@ -31,6 +31,9 @@ public class Visit : BaseEntity
         string? attentionDetails,
         HealthVitals? vitals)
     {
+        if (Status != VisitStatus.Scheduled)
+            return false;
+
         Status = VisitStatus.Completed;
         VisitedAt = visitedAt;
         GeneralCondition = generalCondition;
@@ -43,13 +46,18 @@ public class Visit : BaseEntity
             vitals.ElderlyId = ElderlyId;
             Vitals = vitals;
         }
+        return true;
     }
 
-    public void Cancel(string reason)
+    public bool TryCancel(string reason)
     {
+        if (Status != VisitStatus.Scheduled)
+            return false;
+
         Status = VisitStatus.Cancelled;
         Observations = string.IsNullOrWhiteSpace(Observations)
             ? $"Cancellation reason: {reason}"
             : $"{Observations} | Cancellation reason: {reason}";
+        return true;
     }
 }
