@@ -27,6 +27,15 @@ public class AuthController(
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken ct)
         => StatusCode(StatusCodes.Status201Created, await registration.RegisterFamilyAsync(request, ct));
 
+    /// <summary>Sign out this account on all devices.</summary>
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<IActionResult> Logout()
+    {
+        await authService.LogoutAsync(currentUser.UserId ?? throw new UnauthorizedException("Invalid token."));
+        return NoContent();
+    }
+
     [HttpGet("me")]
     [Authorize]
     public async Task<ActionResult<CurrentUserResponse>> Me(CancellationToken ct)

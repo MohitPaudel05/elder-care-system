@@ -14,6 +14,26 @@ public class AuthService(
 {
     private const string InvalidCredentials = "Invalid email or password.";
 
+    public async Task<bool> IsSessionValidAsync(Guid id, string? role, string? version)
+    {
+        if (string.IsNullOrWhiteSpace(role) || string.IsNullOrWhiteSpace(version))
+            return false;
+
+        var user = await userManager.FindByIdAsync(id.ToString());
+        return user is { IsActive: true, SecurityStamp: not null } &&
+            JwtTokenService.SessionVersion(user.SecurityStamp) == version &&
+            await userManager.IsInRoleAsync(user, role);
+    }
+
+    public async Task LogoutAsync(Guid id)
+    {
+        var user = await userManager.FindByIdAsync(id.ToString())
+            ?? throw new UnauthorizedException("Session expired.");
+        var result = await userManager.UpdateSecurityStampAsync(user);
+        if (!result.Succeeded)
+            throw new ConflictException("Could not end the session. Please retry.");
+    }
+
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
         await loginValidator.ValidateAndThrowAsync(request, ct);

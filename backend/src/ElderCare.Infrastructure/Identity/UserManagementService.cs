@@ -97,6 +97,8 @@ public class UserManagementService(
         var user = await userManager.FindByIdAsync(id.ToString())
             ?? throw new NotFoundException("User not found.");
 
+        if (!isActive)
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.IsActive = isActive;
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)
