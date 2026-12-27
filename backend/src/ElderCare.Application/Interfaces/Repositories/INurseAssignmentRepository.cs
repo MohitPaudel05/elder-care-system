@@ -13,5 +13,6 @@ public interface INurseAssignmentRepository
     Task<bool> CoversVisitAsync(Guid elderlyId, Guid nurseId, DateOnly visitDate, DateOnly today, CancellationToken ct = default);
     Task<bool> HasOverlapAsync(Guid elderlyId, Guid nurseId, DateOnly start, DateOnly? end, Guid? excludeId, CancellationToken ct = default);
     Task<bool> CanManageVisitAsync(Visit visit, CancellationToken ct = default);
+    Task<List<NurseAssignment>> ListSchedulableAsync(DateOnly first, DateOnly last, CancellationToken ct = default);
     void Add(NurseAssignment assignment);
 }

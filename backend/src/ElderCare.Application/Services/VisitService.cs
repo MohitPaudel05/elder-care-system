@@ -80,8 +80,8 @@ public class VisitService(
         await adHocValidator.ValidateAndThrowAsync(request, ct);
 
         var now = timeProvider.GetUtcNow();
-        var visitDate = DateOnly.FromDateTime(request.VisitedAt.UtcDateTime);
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var visitDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(request.VisitedAt, timeProvider.LocalTimeZone).DateTime);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, timeProvider.LocalTimeZone).DateTime);
         if (request.VisitedAt > now)
             throw new FluentValidation.ValidationException("Visit time cannot be in the future.");
         if (!await assignments.CoversVisitAsync(request.ElderlyId, nurseId, visitDate, today, ct))

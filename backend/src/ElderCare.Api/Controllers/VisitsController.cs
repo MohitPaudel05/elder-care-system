@@ -107,6 +107,7 @@ public class VisitsController(
     public async Task<ActionResult<object>> GenerateRecurring(
         [FromQuery] int weeksAhead = 2, CancellationToken ct = default)
     {
+        weeksAhead = Math.Clamp(weeksAhead, 1, 8);
         var count = await schedulerService.GenerateRecurringVisitsAsync(weeksAhead, ct);
         return Ok(new { generatedVisits = count, weeksAhead });
     }
