@@ -3,6 +3,11 @@ using ElderCare.Application.Interfaces.Services;
 using ElderCare.Domain.Entities;
 using ElderCare.Domain.Enums;
 using ElderCare.Infrastructure.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -11,6 +16,26 @@ namespace ElderCare.Tests.Integration;
 
 public class FamilySharingTests
 {
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(5, true)]
+    [InlineData(50, true)]
+    [InlineData(51, false)]
+    public void MvcValidatesInvitationRelation(int length, bool valid)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddControllers();
+        using var provider = services.BuildServiceProvider();
+        var http = new DefaultHttpContext { RequestServices = provider };
+        var context = new ActionContext(http, new RouteData(), new ActionDescriptor());
+        var request = new InviteFamilyRequest(Guid.NewGuid(), new string('a', length));
+
+        provider.GetRequiredService<IObjectModelValidator>().Validate(context, null, "", request);
+
+        context.ModelState.IsValid.ShouldBe(valid);
+    }
+
     [IsolatedPostgresFact]
     public async Task FamilySharing()
     {

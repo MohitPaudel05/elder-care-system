@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ElderCare.Application.Interfaces.Services;
 
-public record InviteFamilyRequest(Guid UserId, [property: Required, MaxLength(50)] string Relation);
+public record InviteFamilyRequest(Guid UserId, [Required, MaxLength(50)] string Relation);
 public record FamilyMemberAccess(Guid UserId, string Name, string Relation, bool IsPrimary);
 public record FamilyInvitation(Guid ElderlyId, string InvitedBy, string Relation, DateTimeOffset ExpiresAt);
 
