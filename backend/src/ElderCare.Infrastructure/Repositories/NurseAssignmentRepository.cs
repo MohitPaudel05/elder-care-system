@@ -5,17 +5,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ElderCare.Infrastructure.Repositories;
 
-public class NurseAssignmentRepository(AppDbContext db) : INurseAssignmentRepository
+public class NurseAssignmentRepository(AppDbContext db, TimeProvider timeProvider) : INurseAssignmentRepository
 {
+    private IQueryable<NurseAssignment> Current =>
+        db.NurseAssignments.Where(NurseAssignment.EffectiveOn(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)));
+
     public Task<NurseAssignment?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.NurseAssignments
             .Include(a => a.Elderly)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
 
-    public Task<NurseAssignment?> GetActiveForElderlyAsync(Guid elderlyId, CancellationToken ct = default) =>
-        db.NurseAssignments
+    public Task<NurseAssignment?> GetActiveForElderlyAsync(Guid elderlyId, Guid? nurseId, CancellationToken ct = default) =>
+        Current
             .Include(a => a.Elderly)
-            .FirstOrDefaultAsync(a => a.ElderlyId == elderlyId && a.IsActive, ct);
+            .OrderByDescending(a => a.StartDate).ThenBy(a => a.Id)
+            .FirstOrDefaultAsync(a => a.ElderlyId == elderlyId && (nurseId == null || a.NurseId == nurseId), ct);
 
     public Task<List<NurseAssignment>> ListForElderlyAsync(Guid elderlyId, CancellationToken ct = default) =>
         db.NurseAssignments
@@ -25,9 +29,9 @@ public class NurseAssignmentRepository(AppDbContext db) : INurseAssignmentReposi
             .ToListAsync(ct);
 
     public Task<List<NurseAssignment>> ListActiveForNurseAsync(Guid nurseId, CancellationToken ct = default) =>
-        db.NurseAssignments
+        Current
             .Include(a => a.Elderly)
-            .Where(a => a.NurseId == nurseId && a.IsActive)
+            .Where(a => a.NurseId == nurseId)
             .OrderBy(a => a.Elderly.FullName)
             .ToListAsync(ct);
 
@@ -42,7 +46,15 @@ public class NurseAssignmentRepository(AppDbContext db) : INurseAssignmentReposi
     }
 
     public Task<bool> HasActiveAssignmentAsync(Guid elderlyId, Guid nurseId, CancellationToken ct = default) =>
-        db.NurseAssignments.AnyAsync(a => a.ElderlyId == elderlyId && a.NurseId == nurseId && a.IsActive, ct);
+        Current.AnyAsync(a => a.ElderlyId == elderlyId && a.NurseId == nurseId, ct);
+
+    public Task<bool> HasOverlapAsync(Guid elderlyId, Guid nurseId, DateOnly start, DateOnly? end, Guid? excludeId, CancellationToken ct = default) =>
+        db.NurseAssignments.AnyAsync(NurseAssignment.Overlaps(elderlyId, nurseId, start, end, excludeId), ct);
+
+    public Task<bool> CanManageVisitAsync(Visit visit, CancellationToken ct = default) =>
+        Current.AnyAsync(a => a.Id == visit.AssignmentId && a.NurseId == visit.NurseId &&
+            a.ElderlyId == visit.ElderlyId && a.StartDate <= visit.ScheduledDate &&
+            (a.EndDate == null || a.EndDate >= visit.ScheduledDate), ct);
 
     public Task<bool> CoversVisitAsync(Guid elderlyId, Guid nurseId, DateOnly visitDate, DateOnly today, CancellationToken ct = default) =>
         db.NurseAssignments.AnyAsync(a => a.ElderlyId == elderlyId && a.NurseId == nurseId &&

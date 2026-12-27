@@ -44,6 +44,7 @@ public class CreateNurseAssignmentRequestValidatorTests
 
     [Theory]
     [InlineData(0)]
+    [InlineData(3)]
     [InlineData(8)]
     public void InvalidFrequency_FailsValidation(int frequency)
     {
@@ -78,5 +79,28 @@ public class CreateNurseAssignmentRequestValidatorTests
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == nameof(request.RecurringDays));
+    }
+    [Theory]
+    [InlineData("Sunday", " sunday ")]
+    [InlineData("Monday", "")]
+    [InlineData("Monday", null)]
+    [InlineData("Monday", "2")]
+    public void CreateAndUpdate_RejectInvalidWeekdays(string first, string? second)
+    {
+        List<string> days = [first, second!];
+        var create = new CreateNurseAssignmentRequest(Guid.NewGuid(), Guid.NewGuid(),
+            new DateOnly(2027, 1, 1), null, 2, days, null);
+        _validator.Validate(create).IsValid.ShouldBeFalse();
+        new UpdateNurseAssignmentRequestValidator().Validate(new UpdateNurseAssignmentRequest(
+            null, 2, days, null, null)).IsValid.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void FrequencyMustMatchWeekdays()
+    {
+        var create = new CreateNurseAssignmentRequest(Guid.NewGuid(), Guid.NewGuid(),
+            new DateOnly(2027, 1, 1), null, 1, [" monday "], null);
+        _validator.Validate(create).IsValid.ShouldBeTrue();
+        _validator.Validate(create with { VisitFrequencyPerWeek = 2 }).IsValid.ShouldBeFalse();
     }
 }

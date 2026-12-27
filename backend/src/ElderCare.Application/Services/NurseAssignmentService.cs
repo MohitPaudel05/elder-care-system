@@ -32,15 +32,7 @@ public class NurseAssignmentService(
             ?? throw new NotFoundException("Parent profile not found.");
 
         var nurseUser = await userManagement.GetAsync(request.NurseId, ct);
-        if (nurseUser.Role != Roles.Nurse)
-            throw new ConflictException("The selected user does not have the Nurse role.");
-
-        if (!nurseUser.IsActive)
-            throw new ConflictException("Cannot assign an inactive nurse.");
-
-        // Check if there is already an active assignment for this elderly & nurse
-        if (await assignments.HasActiveAssignmentAsync(request.ElderlyId, request.NurseId, ct))
-            throw new ConflictException("This nurse is already actively assigned to this elderly parent.");
+        await EnsureEligibleAsync(request.ElderlyId, nurseUser, request.StartDate, request.EndDate, null, ct);
 
         var assignment = new NurseAssignment
         {
@@ -71,18 +63,25 @@ public class NurseAssignmentService(
         var assignment = await assignments.GetByIdAsync(id, ct)
             ?? throw new NotFoundException("Nurse assignment not found.");
 
-        if (request.EndDate.HasValue)
-        {
-            if (request.EndDate.Value < assignment.StartDate)
-                throw new ConflictException("End date cannot be earlier than assignment start date.");
-            assignment.EndDate = request.EndDate.Value;
-        }
+        var end = request.EndDate ?? assignment.EndDate;
+        if (end < assignment.StartDate)
+            throw new ConflictException("End date cannot be earlier than assignment start date.");
 
-        if (request.VisitFrequencyPerWeek.HasValue)
-            assignment.VisitFrequencyPerWeek = request.VisitFrequencyPerWeek.Value;
+        var frequency = request.VisitFrequencyPerWeek ?? assignment.VisitFrequencyPerWeek;
+        var days = request.RecurringDays ?? assignment.RecurringDays.Split(',', StringSplitOptions.TrimEntries).ToList();
+        var enabled = request.IsActive ?? assignment.IsActive;
+        if ((enabled || request.RecurringDays != null || request.VisitFrequencyPerWeek.HasValue) &&
+            !WeeklySchedule.IsValid(frequency, days))
+            throw new ValidationException(WeeklySchedule.Message);
 
+        var nurseUser = await userManagement.GetAsync(assignment.NurseId, ct);
+        if (enabled)
+            await EnsureEligibleAsync(assignment.ElderlyId, nurseUser, assignment.StartDate, end, id, ct);
+
+        assignment.EndDate = end;
+        assignment.VisitFrequencyPerWeek = frequency;
         if (request.RecurringDays != null)
-            assignment.RecurringDays = string.Join(",", request.RecurringDays.Select(d => d.Trim()));
+            assignment.RecurringDays = string.Join(",", days.Select(d => d.Trim()));
 
         if (request.Notes != null)
             assignment.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
@@ -93,8 +92,6 @@ public class NurseAssignmentService(
         await unitOfWork.SaveChangesAsync(ct);
 
         var parent = await elderly.GetByIdAsync(assignment.ElderlyId, ct);
-        var nurseUser = await userManagement.GetAsync(assignment.NurseId, ct);
-
         return ToResponse(assignment, parent?.FullName ?? "Unknown", nurseUser.FullName, nurseUser.PhoneNumber);
     }
 
@@ -107,6 +104,9 @@ public class NurseAssignmentService(
             ?? throw new NotFoundException("Nurse assignment not found.");
 
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().DateTime);
+        if (!assignment.IsActive || assignment.EndDate < today || assignment.StartDate > today)
+            throw new ConflictException("Only a current assignment can be ended. Deactivate future assignments instead.");
+
         assignment.EndAssignment(today);
 
         await unitOfWork.SaveChangesAsync(ct);
@@ -116,7 +116,8 @@ public class NurseAssignmentService(
     {
         await EnsureAccessToElderlyAsync(elderlyId, ct);
 
-        var assignment = await assignments.GetActiveForElderlyAsync(elderlyId, ct)
+        var assignment = await assignments.GetActiveForElderlyAsync(
+            elderlyId, currentUser.Role == Roles.Nurse ? RequireUserId() : null, ct)
             ?? throw new NotFoundException("No active nurse assignment found for this parent.");
 
         var parent = await elderly.GetByIdAsync(elderlyId, ct);
@@ -177,6 +178,19 @@ public class NurseAssignmentService(
         }
 
         return responses;
+    }
+
+    private async Task EnsureEligibleAsync(Guid elderlyId, UserResponse nurse, DateOnly start,
+        DateOnly? end, Guid? excludeId, CancellationToken ct)
+    {
+        if (nurse.Role != Roles.Nurse)
+            throw new ConflictException("The selected user does not have the Nurse role.");
+        if (!nurse.IsActive)
+            throw new ConflictException("Cannot assign an inactive nurse.");
+        if (end < DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime))
+            throw new ConflictException("An enabled assignment cannot end in the past.");
+        if (await assignments.HasOverlapAsync(elderlyId, nurse.Id, start, end, excludeId, ct))
+            throw new ConflictException("This nurse is already actively assigned to this parent during that period.");
     }
 
     private async Task EnsureAccessToElderlyAsync(Guid elderlyId, CancellationToken ct)

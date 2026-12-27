@@ -123,6 +123,7 @@ public class VisitServiceTests
         };
 
         _visits.GetByIdAsync(visitId).Returns(visit);
+        _assignments.CanManageVisitAsync(visit).Returns(true);
 
         var service = CreateService();
         var request = new CompleteVisitRequest(
@@ -150,6 +151,7 @@ public class VisitServiceTests
         };
 
         _visits.GetByIdAsync(visitId).Returns(visit);
+        _assignments.CanManageVisitAsync(visit).Returns(true);
         _elderly.GetByIdAsync(elderlyId).Returns(new Elderly { Id = elderlyId, FullName = "Hari Prasad" });
         _userManagement.GetAsync(nurseId).Returns(new UserResponse(
             nurseId, "Nurse Maya", "maya@example.com", "9811111111", Roles.Nurse, true, DateTimeOffset.UtcNow));
@@ -174,6 +176,19 @@ public class VisitServiceTests
 
         await _emailService.Received(1).SendAttentionAlertAsync(elderlyId, Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ScheduledVisit_WithoutCurrentAssignment_CannotBeCompletedOrCancelled()
+    {
+        var visit = SetupNurseVisit();
+        _assignments.CanManageVisitAsync(visit).Returns(false);
+        var service = CreateService();
+        await Should.ThrowAsync<ForbiddenException>(() => service.CompleteVisitAsync(
+            visit.Id, new(null, null, null, false, null, null)));
+        await Should.ThrowAsync<ForbiddenException>(() => service.CancelVisitAsync(visit.Id, new("Cancel")));
+        visit.Status.ShouldBe(VisitStatus.Scheduled);
+        _unitOfWork.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Fact]
@@ -251,6 +266,7 @@ public class VisitServiceTests
         _currentUser.Role.Returns(Roles.Nurse);
         _currentUser.UserId.Returns(visit.NurseId);
         _visits.GetByIdAsync(visit.Id).Returns(visit);
+        _assignments.CanManageVisitAsync(visit).Returns(true);
         _elderly.GetByIdAsync(visit.ElderlyId).Returns(new Elderly { Id = visit.ElderlyId, FullName = "Test Parent" });
         _userManagement.GetAsync(visit.NurseId).Returns(new UserResponse(
             visit.NurseId, "Test Nurse", "nurse@example.com", null, Roles.Nurse, true, DateTimeOffset.UtcNow));
@@ -275,6 +291,7 @@ public class VisitServiceTests
         };
 
         _visits.GetByIdAsync(visitId).Returns(visit);
+        _assignments.CanManageVisitAsync(visit).Returns(true);
 
         var service = CreateService();
         await service.CancelVisitAsync(visitId, new CancelVisitRequest("Family requested reschedule."));
