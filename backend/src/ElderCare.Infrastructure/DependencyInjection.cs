@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<IdentitySeeder>();
 
+        services.AddScoped<ElderCare.Application.Interfaces.Services.IFamilyAccessService, Services.FamilyAccessService>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IElderlyRepository, ElderlyRepository>();
