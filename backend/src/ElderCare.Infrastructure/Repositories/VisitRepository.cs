@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ElderCare.Infrastructure.Repositories;
 
-public class VisitRepository(AppDbContext db) : IVisitRepository
+public class VisitRepository(AppDbContext db, TimeProvider timeProvider) : IVisitRepository
 {
     public Task<Visit?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.Visits
@@ -20,7 +20,12 @@ public class VisitRepository(AppDbContext db) : IVisitRepository
         DateOnly? toDate = null,
         CancellationToken ct = default)
     {
-        var query = db.Visits.Include(v => v.Vitals).Where(v => v.NurseId == nurseId);
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var current = db.NurseAssignments.Where(NurseAssignment.EffectiveOn(today));
+        var query = db.Visits.Include(v => v.Vitals).Where(v => v.NurseId == nurseId &&
+            current.Any(a => a.NurseId == nurseId && a.ElderlyId == v.ElderlyId &&
+                (v.AssignmentId == null || v.AssignmentId == a.Id) &&
+                a.StartDate <= v.ScheduledDate && (a.EndDate == null || v.ScheduledDate <= a.EndDate)));
 
         if (status.HasValue)
             query = query.Where(v => v.Status == status.Value);

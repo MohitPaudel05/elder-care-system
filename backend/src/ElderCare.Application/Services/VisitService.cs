@@ -40,6 +40,9 @@ public class VisitService(
         if (visit.NurseId != nurseId)
             throw new ForbiddenException("You are not assigned to complete this visit.");
 
+        if (visit.Status == VisitStatus.Scheduled && !await assignments.CanManageVisitAsync(visit, ct))
+            throw new ForbiddenException("A current assignment covering the scheduled visit is required.");
+
         var now = timeProvider.GetUtcNow();
         var visitedAt = request.VisitedAt?.ToUniversalTime() ?? now;
         if (visitedAt > now)
@@ -131,6 +134,10 @@ public class VisitService(
 
         if (currentUser.Role != Roles.Nurse && currentUser.Role != Roles.Admin)
             throw new ForbiddenException("Only nurses or administrators can cancel visits.");
+
+        if (currentUser.Role == Roles.Nurse && visit.Status == VisitStatus.Scheduled &&
+            !await assignments.CanManageVisitAsync(visit, ct))
+            throw new ForbiddenException("A current assignment covering the scheduled visit is required.");
 
         if (!visit.TryCancel(request.Reason.Trim()))
             throw new ConflictException("Only scheduled visits can be cancelled.");
