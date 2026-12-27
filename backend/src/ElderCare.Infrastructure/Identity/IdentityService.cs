@@ -35,6 +35,6 @@ public class IdentityService(UserManager<ApplicationUser> userManager, AppDbCont
 
         return new UserAccount(
             user.Id, user.FullName, newUser.Email, user.PhoneNumber, newUser.Role,
-            user.IsActive, user.EmailConfirmed, HasPassword: newUser.Password is not null);
+            user.IsActive, user.EmailConfirmed, HasPassword: newUser.Password is not null, SecurityStamp: user.SecurityStamp!);
     }
 }

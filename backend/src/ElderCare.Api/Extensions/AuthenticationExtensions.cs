@@ -18,6 +18,18 @@ public static class AuthenticationExtensions
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false;
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var principal = context.Principal!;
+                        var auth = context.HttpContext.RequestServices.GetRequiredService<ElderCare.Application.Features.Auth.IAuthService>();
+                        if (!Guid.TryParse(principal.FindFirst("sub")?.Value, out var id) ||
+                            !await auth.IsSessionValidAsync(id, principal.FindFirst("role")?.Value,
+                                principal.FindFirst("session_version")?.Value))
+                            context.Fail("Session expired.");
+                    }
+                };
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
