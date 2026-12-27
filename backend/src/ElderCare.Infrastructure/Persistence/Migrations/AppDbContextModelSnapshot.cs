@@ -443,6 +443,7 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                         .HasColumnName("scheduled_date");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")

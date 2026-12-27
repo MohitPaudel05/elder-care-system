@@ -40,19 +40,20 @@ public class VisitService(
         if (visit.NurseId != nurseId)
             throw new ForbiddenException("You are not assigned to complete this visit.");
 
-        if (visit.Status == VisitStatus.Cancelled)
-            throw new ConflictException("Cannot complete a cancelled visit.");
+        var now = timeProvider.GetUtcNow();
+        var visitedAt = request.VisitedAt?.ToUniversalTime() ?? now;
+        if (visitedAt > now)
+            throw new FluentValidation.ValidationException("Visit time cannot be in the future.");
 
-        var visitedAt = request.VisitedAt ?? timeProvider.GetUtcNow();
-        var vitals = MapVitals(request.Vitals, visit.ElderlyId, visitedAt);
-
-        visit.Complete(
+        var completed = visit.TryComplete(
             visitedAt,
             string.IsNullOrWhiteSpace(request.GeneralCondition) ? null : request.GeneralCondition.Trim(),
             string.IsNullOrWhiteSpace(request.Observations) ? null : request.Observations.Trim(),
             request.RequiresAttention,
             string.IsNullOrWhiteSpace(request.AttentionDetails) ? null : request.AttentionDetails.Trim(),
-            vitals);
+            MapVitals(request.Vitals, visit.ElderlyId, visitedAt));
+        if (!completed)
+            throw new ConflictException("Only scheduled visits can be completed.");
 
         await unitOfWork.SaveChangesAsync(ct);
 
@@ -60,15 +61,8 @@ public class VisitService(
         var nurseUser = await userManagement.GetAsync(visit.NurseId, ct);
         var response = ToResponse(visit, parent?.FullName ?? "Unknown", nurseUser.FullName);
 
-        if (request.RequiresAttention)
-        {
-            await emailService.SendAttentionAlertAsync(
-                visit.ElderlyId,
-                parent?.FullName ?? "Elderly Parent",
-                request.AttentionDetails ?? "Flagged by nurse for medical attention.",
-                response.Vitals,
-                ct);
-        }
+        if (visit.RequiresAttention)
+            await NotifyAfterSaveAsync(visit.ElderlyId, ct);
 
         return response;
     }
@@ -117,15 +111,8 @@ public class VisitService(
         var nurseUser = await userManagement.GetAsync(nurseId, ct);
         var response = ToResponse(visit, parent.FullName, nurseUser.FullName);
 
-        if (request.RequiresAttention)
-        {
-            await emailService.SendAttentionAlertAsync(
-                request.ElderlyId,
-                parent.FullName,
-                request.AttentionDetails ?? "Flagged by nurse for medical attention.",
-                response.Vitals,
-                ct);
-        }
+        if (visit.RequiresAttention)
+            await NotifyAfterSaveAsync(visit.ElderlyId, ct);
 
         return response;
     }
@@ -145,10 +132,9 @@ public class VisitService(
         if (currentUser.Role != Roles.Nurse && currentUser.Role != Roles.Admin)
             throw new ForbiddenException("Only nurses or administrators can cancel visits.");
 
-        if (visit.Status == VisitStatus.Completed)
-            throw new ConflictException("Cannot cancel an already completed visit.");
+        if (!visit.TryCancel(request.Reason.Trim()))
+            throw new ConflictException("Only scheduled visits can be cancelled.");
 
-        visit.Cancel(request.Reason.Trim());
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -235,6 +221,19 @@ public class VisitService(
             v.TemperatureCelsius,
             v.SpO2,
             v.WeightKg)).ToList();
+    }
+
+    private async Task NotifyAfterSaveAsync(Guid elderlyId, CancellationToken ct)
+    {
+        try
+        {
+            await emailService.SendAttentionAlertAsync(elderlyId, ct);
+        }
+        catch (Exception)
+        {
+            // The visit is committed. Provider exceptions may contain recipient or clinical data.
+            System.Diagnostics.Trace.TraceWarning("Email notification failed after saving the visit.");
+        }
     }
 
     private async Task EnsureAccessToElderlyAsync(Guid elderlyId, CancellationToken ct)

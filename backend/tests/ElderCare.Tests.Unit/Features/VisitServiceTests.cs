@@ -172,9 +172,89 @@ public class VisitServiceTests
         response.Vitals.SystolicBp.ShouldBe(160);
         response.Vitals.BloodSugar.ShouldBe(210);
 
-        await _emailService.Received(1).SendAttentionAlertAsync(
-            elderlyId, "Hari Prasad", "Doctor consultation recommended immediately", Arg.Any<HealthVitalsResponse?>(), Arg.Any<CancellationToken>());
+        await _emailService.Received(1).SendAttentionAlertAsync(elderlyId, Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CompleteVisit_FutureTime_DoesNotChangeVisit()
+    {
+        var visit = SetupNurseVisit();
+        var request = new CompleteVisitRequest(DateTimeOffset.UtcNow.AddDays(1), null, null, false, null, null);
+        await Should.ThrowAsync<FluentValidation.ValidationException>(
+            () => CreateService().CompleteVisitAsync(visit.Id, request));
+        visit.Status.ShouldBe(VisitStatus.Scheduled);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(VisitStatus.Completed)]
+    [InlineData(VisitStatus.Cancelled)]
+    [InlineData(VisitStatus.Missed)]
+    public async Task FinalVisit_CannotBeCompletedOrCancelled(VisitStatus status)
+    {
+        var visit = SetupNurseVisit();
+        visit.Status = status;
+        visit.Observations = "Original";
+        var service = CreateService();
+        var request = new CompleteVisitRequest(null, null, "Replacement", true, "Review", null);
+
+        await Should.ThrowAsync<ConflictException>(() => service.CompleteVisitAsync(visit.Id, request));
+        await Should.ThrowAsync<ConflictException>(() => service.CancelVisitAsync(visit.Id, new("Cancel")));
+
+        visit.Status.ShouldBe(status);
+        visit.Observations.ShouldBe("Original");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        _emailService.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NotificationFailure_PreservesCompletedResponse(bool adHoc)
+    {
+        var visit = SetupNurseVisit();
+        _assignments.CoversVisitAsync(visit.ElderlyId, visit.NurseId, Arg.Any<DateOnly>(), Arg.Any<DateOnly>())
+            .Returns(true);
+        _emailService.SendAttentionAlertAsync(visit.ElderlyId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("Delivery failed")));
+        var service = CreateService();
+        var time = DateTimeOffset.UtcNow.AddMinutes(-1);
+
+        var result = adHoc
+            ? await service.CreateAdHocVisitAsync(new(visit.ElderlyId, time, null, null, true, "Review", null))
+            : await service.CompleteVisitAsync(visit.Id, new(time, null, null, true, "Review", null));
+
+        result.Status.ShouldBe("Completed");
+        result.RequiresAttention.ShouldBeTrue();
+        Received.InOrder(() =>
+        {
+            _ = _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
+            _ = _emailService.SendAttentionAlertAsync(visit.ElderlyId, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task SaveConflict_PropagatesWithoutSendingAlert()
+    {
+        var visit = SetupNurseVisit();
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<int>(new ConflictException("Concurrent update")));
+        await Should.ThrowAsync<ConflictException>(() => CreateService().CompleteVisitAsync(
+            visit.Id, new(null, null, null, true, "Review", null)));
+        _emailService.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    private Visit SetupNurseVisit()
+    {
+        var visit = new Visit { NurseId = Guid.NewGuid(), ElderlyId = Guid.NewGuid() };
+        _currentUser.Role.Returns(Roles.Nurse);
+        _currentUser.UserId.Returns(visit.NurseId);
+        _visits.GetByIdAsync(visit.Id).Returns(visit);
+        _elderly.GetByIdAsync(visit.ElderlyId).Returns(new Elderly { Id = visit.ElderlyId, FullName = "Test Parent" });
+        _userManagement.GetAsync(visit.NurseId).Returns(new UserResponse(
+            visit.NurseId, "Test Nurse", "nurse@example.com", null, Roles.Nurse, true, DateTimeOffset.UtcNow));
+        return visit;
     }
 
     [Fact]

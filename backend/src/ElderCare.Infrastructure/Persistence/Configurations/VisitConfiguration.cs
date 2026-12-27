@@ -14,7 +14,7 @@ public class VisitConfiguration : IEntityTypeConfiguration<Visit>
         builder.HasKey(v => v.Id);
         builder.Property(v => v.Id).ValueGeneratedNever();
 
-        builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(v => v.Status).HasConversion<string>().HasMaxLength(30).IsRequired().IsConcurrencyToken();
         builder.Property(v => v.GeneralCondition).HasMaxLength(500);
         builder.Property(v => v.Observations).HasMaxLength(2000);
         builder.Property(v => v.AttentionDetails).HasMaxLength(1000);
