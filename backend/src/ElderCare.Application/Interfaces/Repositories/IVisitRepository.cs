@@ -18,7 +18,7 @@ public interface IVisitRepository
         CancellationToken ct = default);
     Task<Visit?> GetLatestCompletedForElderlyAsync(Guid elderlyId, CancellationToken ct = default);
     Task<List<HealthVitals>> GetVitalsHistoryForElderlyAsync(Guid elderlyId, int count = 30, CancellationToken ct = default);
-    Task<bool> ExistsScheduledVisitAsync(Guid elderlyId, Guid nurseId, DateOnly scheduledDate, CancellationToken ct = default);
+    Task<List<Visit>> ListSchedulingWindowAsync(DateOnly first, DateOnly last, CancellationToken ct = default);
     void Add(Visit visit);
     void AddRange(IEnumerable<Visit> visits);
 }

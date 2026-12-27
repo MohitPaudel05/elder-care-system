@@ -8,7 +8,7 @@ namespace ElderCare.Infrastructure.Repositories;
 public class NurseAssignmentRepository(AppDbContext db, TimeProvider timeProvider) : INurseAssignmentRepository
 {
     private IQueryable<NurseAssignment> Current =>
-        db.NurseAssignments.Where(NurseAssignment.EffectiveOn(DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)));
+        db.NurseAssignments.Where(NurseAssignment.EffectiveOn(DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime)));
 
     public Task<NurseAssignment?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.NurseAssignments
@@ -59,6 +59,13 @@ public class NurseAssignmentRepository(AppDbContext db, TimeProvider timeProvide
     public Task<bool> CoversVisitAsync(Guid elderlyId, Guid nurseId, DateOnly visitDate, DateOnly today, CancellationToken ct = default) =>
         db.NurseAssignments.AnyAsync(a => a.ElderlyId == elderlyId && a.NurseId == nurseId &&
             a.IsActive && a.StartDate <= visitDate && (a.EndDate == null || a.EndDate >= today), ct);
+
+    public Task<List<NurseAssignment>> ListSchedulableAsync(DateOnly first, DateOnly last, CancellationToken ct = default) =>
+        db.NurseAssignments.AsNoTracking()
+            .Where(a => a.IsActive && a.StartDate <= last && (a.EndDate == null || a.EndDate >= first))
+            .Where(a => db.Users.Any(u => u.Id == a.NurseId && u.IsActive))
+            .OrderBy(a => a.StartDate).ThenBy(a => a.Id)
+            .ToListAsync(ct);
 
     public void Add(NurseAssignment assignment) => db.NurseAssignments.Add(assignment);
 }

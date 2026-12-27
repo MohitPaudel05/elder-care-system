@@ -103,7 +103,7 @@ public class NurseAssignmentService(
         var assignment = await assignments.GetByIdAsync(id, ct)
             ?? throw new NotFoundException("Nurse assignment not found.");
 
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().DateTime);
+        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         if (!assignment.IsActive || assignment.EndDate < today || assignment.StartDate > today)
             throw new ConflictException("Only a current assignment can be ended. Deactivate future assignments instead.");
 
@@ -187,7 +187,7 @@ public class NurseAssignmentService(
             throw new ConflictException("The selected user does not have the Nurse role.");
         if (!nurse.IsActive)
             throw new ConflictException("Cannot assign an inactive nurse.");
-        if (end < DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime))
+        if (end < DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime))
             throw new ConflictException("An enabled assignment cannot end in the past.");
         if (await assignments.HasOverlapAsync(elderlyId, nurse.Id, start, end, excludeId, ct))
             throw new ConflictException("This nurse is already actively assigned to this parent during that period.");

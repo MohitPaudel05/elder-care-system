@@ -2,6 +2,8 @@ using ElderCare.Application.Features.Auth;
 using ElderCare.Application.Features.Users;
 using ElderCare.Application.Interfaces.External;
 using ElderCare.Application.Interfaces.Repositories;
+using ElderCare.Application.Interfaces.Services;
+using ElderCare.Infrastructure.Services;
 using ElderCare.Infrastructure.Identity;
 using ElderCare.Infrastructure.Persistence;
 using ElderCare.Infrastructure.Persistence.Seed;
@@ -20,7 +22,12 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
 
-        services.AddSingleton(TimeProvider.System);
+        var scheduling = VisitSchedulingOptions.Load(configuration);
+        services.AddSingleton(scheduling);
+        services.AddSingleton<TimeProvider>(new CareTimeProvider(scheduling.TimeZone));
+        services.AddScoped<IVisitSchedulerService, PostgresVisitScheduler>();
+        if (scheduling.Enabled)
+            services.AddHostedService<VisitSchedulingWorker>();
         services.AddSingleton(JwtSettings.FromConfiguration(configuration));
 
         services.AddDbContext<AppDbContext>(options =>

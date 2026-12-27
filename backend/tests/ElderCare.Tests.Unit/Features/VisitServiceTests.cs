@@ -63,7 +63,7 @@ public class VisitServiceTests
         var nurseId = Guid.NewGuid();
         var parentId = Guid.NewGuid();
         var time = DateTimeOffset.UtcNow.AddMinutes(-1);
-        var date = DateOnly.FromDateTime(time.UtcDateTime);
+        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time, _timeProvider.LocalTimeZone).DateTime);
         _currentUser.Role.Returns(Roles.Nurse);
         _currentUser.UserId.Returns(nurseId);
         _assignments.CoversVisitAsync(parentId, nurseId, date, Arg.Any<DateOnly>()).Returns(true);

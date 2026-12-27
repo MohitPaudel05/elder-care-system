@@ -20,7 +20,7 @@ public class VisitRepository(AppDbContext db, TimeProvider timeProvider) : IVisi
         DateOnly? toDate = null,
         CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         var current = db.NurseAssignments.Where(NurseAssignment.EffectiveOn(today));
         var query = db.Visits.Include(v => v.Vitals).Where(v => v.NurseId == nurseId &&
             current.Any(a => a.NurseId == nurseId && a.ElderlyId == v.ElderlyId &&
@@ -67,14 +67,8 @@ public class VisitRepository(AppDbContext db, TimeProvider timeProvider) : IVisi
             .Take(count)
             .ToListAsync(ct);
 
-    public Task<bool> ExistsScheduledVisitAsync(
-        Guid elderlyId, Guid nurseId, DateOnly scheduledDate, CancellationToken ct = default) =>
-        db.Visits.AnyAsync(
-            v => v.ElderlyId == elderlyId &&
-                 v.NurseId == nurseId &&
-                 v.ScheduledDate == scheduledDate &&
-                 v.Status != VisitStatus.Cancelled,
-            ct);
+    public Task<List<Visit>> ListSchedulingWindowAsync(DateOnly first, DateOnly last, CancellationToken ct = default) =>
+        db.Visits.Where(v => v.ScheduledDate >= first && v.ScheduledDate <= last).ToListAsync(ct);
 
     public void Add(Visit visit) => db.Visits.Add(visit);
 
