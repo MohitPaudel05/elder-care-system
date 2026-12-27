@@ -24,6 +24,11 @@ public static class DependencyInjection
 
         var scheduling = VisitSchedulingOptions.Load(configuration);
         services.AddSingleton(scheduling);
+        var missed = MissedVisitOptions.Load(configuration);
+        services.AddSingleton(missed);
+        services.AddScoped<MissedVisitDetector>();
+        if (missed.Enabled)
+            services.AddHostedService<MissedVisitWorker>();
         services.AddSingleton<TimeProvider>(new CareTimeProvider(scheduling.TimeZone));
         services.AddScoped<IVisitSchedulerService, PostgresVisitScheduler>();
         if (scheduling.Enabled)
