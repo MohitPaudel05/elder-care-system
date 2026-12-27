@@ -18,6 +18,8 @@ public static class DependencyInjection
         services.AddScoped<IEmergencyContactService, EmergencyContactService>();
         services.AddScoped<INurseProfileService, NurseProfileService>();
         services.AddScoped<INurseAssignmentService, NurseAssignmentService>();
+        services.AddScoped<IVisitService, VisitService>();
+        services.AddScoped<IVisitSchedulerService, VisitSchedulerService>();
 
         return services;
     }

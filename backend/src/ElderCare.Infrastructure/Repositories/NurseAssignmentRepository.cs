@@ -44,5 +44,9 @@ public class NurseAssignmentRepository(AppDbContext db) : INurseAssignmentReposi
     public Task<bool> HasActiveAssignmentAsync(Guid elderlyId, Guid nurseId, CancellationToken ct = default) =>
         db.NurseAssignments.AnyAsync(a => a.ElderlyId == elderlyId && a.NurseId == nurseId && a.IsActive, ct);
 
+    public Task<bool> CoversVisitAsync(Guid elderlyId, Guid nurseId, DateOnly visitDate, DateOnly today, CancellationToken ct = default) =>
+        db.NurseAssignments.AnyAsync(a => a.ElderlyId == elderlyId && a.NurseId == nurseId &&
+            a.IsActive && a.StartDate <= visitDate && (a.EndDate == null || a.EndDate >= today), ct);
+
     public void Add(NurseAssignment assignment) => db.NurseAssignments.Add(assignment);
 }

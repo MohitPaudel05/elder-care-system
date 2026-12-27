@@ -190,6 +190,81 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                     b.ToTable("family_elderly", (string)null);
                 });
 
+            modelBuilder.Entity("ElderCare.Domain.Entities.HealthVitals", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("BloodSugar")
+                        .HasColumnType("numeric")
+                        .HasColumnName("blood_sugar");
+
+                    b.Property<string>("BloodSugarContext")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("blood_sugar_context");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("DiastolicBp")
+                        .HasColumnType("integer")
+                        .HasColumnName("diastolic_bp");
+
+                    b.Property<Guid>("ElderlyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("elderly_id");
+
+                    b.Property<int?>("HeartRate")
+                        .HasColumnType("integer")
+                        .HasColumnName("heart_rate");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<int?>("SpO2")
+                        .HasColumnType("integer")
+                        .HasColumnName("sp_o2");
+
+                    b.Property<int?>("SystolicBp")
+                        .HasColumnType("integer")
+                        .HasColumnName("systolic_bp");
+
+                    b.Property<decimal?>("TemperatureCelsius")
+                        .HasColumnType("numeric")
+                        .HasColumnName("temperature_celsius");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("VisitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("visit_id");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasColumnType("numeric")
+                        .HasColumnName("weight_kg");
+
+                    b.HasKey("Id")
+                        .HasName("pk_health_vitals");
+
+                    b.HasIndex("ElderlyId")
+                        .HasDatabaseName("ix_health_vitals_elderly_id");
+
+                    b.HasIndex("RecordedAt")
+                        .HasDatabaseName("ix_health_vitals_recorded_at");
+
+                    b.HasIndex("VisitId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_health_vitals_visit_id");
+
+                    b.ToTable("health_vitals", (string)null);
+                });
+
             modelBuilder.Entity("ElderCare.Domain.Entities.NurseAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -320,6 +395,86 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_nurse_profiles_user_id");
 
                     b.ToTable("nurse_profiles", (string)null);
+                });
+
+            modelBuilder.Entity("ElderCare.Domain.Entities.Visit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<string>("AttentionDetails")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("attention_details");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ElderlyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("elderly_id");
+
+                    b.Property<string>("GeneralCondition")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("general_condition");
+
+                    b.Property<Guid>("NurseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("nurse_id");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("observations");
+
+                    b.Property<bool>("RequiresAttention")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_attention");
+
+                    b.Property<DateOnly>("ScheduledDate")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<DateTimeOffset?>("VisitedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("visited_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_visits");
+
+                    b.HasIndex("AssignmentId")
+                        .HasDatabaseName("ix_visits_assignment_id");
+
+                    b.HasIndex("ElderlyId")
+                        .HasDatabaseName("ix_visits_elderly_id");
+
+                    b.HasIndex("NurseId")
+                        .HasDatabaseName("ix_visits_nurse_id");
+
+                    b.HasIndex("ScheduledDate")
+                        .HasDatabaseName("ix_visits_scheduled_date");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_visits_status");
+
+                    b.ToTable("visits", (string)null);
                 });
 
             modelBuilder.Entity("ElderCare.Infrastructure.Identity.ApplicationRole", b =>
@@ -609,6 +764,18 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                     b.Navigation("Elderly");
                 });
 
+            modelBuilder.Entity("ElderCare.Domain.Entities.HealthVitals", b =>
+                {
+                    b.HasOne("ElderCare.Domain.Entities.Visit", "Visit")
+                        .WithOne("Vitals")
+                        .HasForeignKey("ElderCare.Domain.Entities.HealthVitals", "VisitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_health_vitals_visits_visit_id");
+
+                    b.Navigation("Visit");
+                });
+
             modelBuilder.Entity("ElderCare.Domain.Entities.NurseAssignment", b =>
                 {
                     b.HasOne("ElderCare.Domain.Entities.Elderly", "Elderly")
@@ -636,6 +803,31 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_nurse_profiles_users_user_id");
+                });
+
+            modelBuilder.Entity("ElderCare.Domain.Entities.Visit", b =>
+                {
+                    b.HasOne("ElderCare.Domain.Entities.NurseAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_visits_nurse_assignments_assignment_id");
+
+                    b.HasOne("ElderCare.Domain.Entities.Elderly", "Elderly")
+                        .WithMany("Visits")
+                        .HasForeignKey("ElderlyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_visits_elderly_profiles_elderly_id");
+
+                    b.HasOne("ElderCare.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("NurseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_visits_users_nurse_id");
+
+                    b.Navigation("Elderly");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -702,6 +894,13 @@ namespace ElderCare.Infrastructure.Persistence.Migrations
                     b.Navigation("Links");
 
                     b.Navigation("NurseAssignments");
+
+                    b.Navigation("Visits");
+                });
+
+            modelBuilder.Entity("ElderCare.Domain.Entities.Visit", b =>
+                {
+                    b.Navigation("Vitals");
                 });
 #pragma warning restore 612, 618
         }

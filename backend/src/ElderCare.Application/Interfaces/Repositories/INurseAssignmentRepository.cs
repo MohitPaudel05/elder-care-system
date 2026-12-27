@@ -10,5 +10,6 @@ public interface INurseAssignmentRepository
     Task<List<NurseAssignment>> ListActiveForNurseAsync(Guid nurseId, CancellationToken ct = default);
     Task<List<NurseAssignment>> ListAllAsync(bool? onlyActive = null, CancellationToken ct = default);
     Task<bool> HasActiveAssignmentAsync(Guid elderlyId, Guid nurseId, CancellationToken ct = default);
+    Task<bool> CoversVisitAsync(Guid elderlyId, Guid nurseId, DateOnly visitDate, DateOnly today, CancellationToken ct = default);
     void Add(NurseAssignment assignment);
 }
