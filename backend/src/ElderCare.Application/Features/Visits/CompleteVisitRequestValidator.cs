@@ -6,10 +6,15 @@ public class CompleteVisitRequestValidator : AbstractValidator<CompleteVisitRequ
 {
     public CompleteVisitRequestValidator()
     {
+        RuleFor(x => x).Must(x => x.Vitals != null || !string.IsNullOrWhiteSpace(x.GeneralCondition) ||
+            !string.IsNullOrWhiteSpace(x.Observations) || x.RequiresAttention)
+            .WithMessage("Record measurements, a condition, notes or a reason for flagging the visit.");
+
         RuleFor(x => x.AttentionDetails)
             .NotEmpty().WithMessage("Attention details must be provided when RequiresAttention is true.")
-            .MaximumLength(1000).WithMessage("Attention details must not exceed 1000 characters.")
             .When(x => x.RequiresAttention);
+        RuleFor(x => x.AttentionDetails)
+            .MaximumLength(1000).WithMessage("Attention details must not exceed 1000 characters.");
 
         RuleFor(x => x.GeneralCondition)
             .MaximumLength(500).WithMessage("General condition must not exceed 500 characters.")

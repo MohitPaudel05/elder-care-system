@@ -91,6 +91,14 @@ public class VisitsController(
         return Ok(visit);
     }
 
+    [HttpGet("api/v1/elderly/{elderlyId:guid}/vitals/latest")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Family},{Roles.Nurse}")]
+    public async Task<ActionResult<VitalsHistoryPointResponse>> LatestVitals(Guid elderlyId, CancellationToken ct)
+    {
+        var records = await visitService.GetVitalsHistoryAsync(elderlyId, 1, ct);
+        return records.Count == 0 ? NotFound() : Ok(records[0]);
+    }
+
     [HttpGet("api/v1/elderly/{elderlyId:guid}/vitals/history")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Family},{Roles.Nurse}")]
     public async Task<ActionResult<List<VitalsHistoryPointResponse>>> GetVitalsHistory(

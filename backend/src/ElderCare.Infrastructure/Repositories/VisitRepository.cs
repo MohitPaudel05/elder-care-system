@@ -62,8 +62,11 @@ public class VisitRepository(AppDbContext db, TimeProvider timeProvider) : IVisi
     public Task<List<HealthVitals>> GetVitalsHistoryForElderlyAsync(
         Guid elderlyId, int count = 30, CancellationToken ct = default) =>
         db.HealthVitals
-            .Where(h => h.ElderlyId == elderlyId)
-            .OrderByDescending(h => h.RecordedAt)
+            .Where(h => h.ElderlyId == elderlyId && h.Visit.ElderlyId == elderlyId &&
+                h.Visit.Status == VisitStatus.Completed &&
+                (h.SystolicBp != null || h.DiastolicBp != null || h.BloodSugar != null ||
+                 h.HeartRate != null || h.TemperatureCelsius != null || h.SpO2 != null || h.WeightKg != null))
+            .OrderByDescending(h => h.RecordedAt).ThenByDescending(h => h.Id)
             .Take(count)
             .ToListAsync(ct);
 

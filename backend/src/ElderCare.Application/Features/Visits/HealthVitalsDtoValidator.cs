@@ -7,6 +7,11 @@ public class HealthVitalsDtoValidator : AbstractValidator<HealthVitalsDto>
 {
     public HealthVitalsDtoValidator()
     {
+        RuleFor(x => x).Must(v => v.SystolicBp.HasValue || v.DiastolicBp.HasValue ||
+            v.BloodSugar.HasValue || v.HeartRate.HasValue || v.TemperatureCelsius.HasValue ||
+            v.SpO2.HasValue || v.WeightKg.HasValue)
+            .WithMessage("Supply at least one measurement or omit vitals.");
+
         RuleFor(x => x.SystolicBp)
             .InclusiveBetween(40, 300).WithMessage("Systolic BP must be between 40 and 300 mmHg.")
             .When(x => x.SystolicBp.HasValue);
