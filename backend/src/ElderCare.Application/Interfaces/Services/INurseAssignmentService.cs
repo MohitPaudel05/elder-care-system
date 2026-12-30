@@ -4,6 +4,7 @@ namespace ElderCare.Application.Interfaces.Services;
 
 public interface INurseAssignmentService
 {
+    Task<NurseParentResponse> GetHomeVisitAsync(Guid elderlyId, CancellationToken ct);
     Task<NurseAssignmentResponse> AssignNurseAsync(CreateNurseAssignmentRequest request, CancellationToken ct = default);
     Task<NurseAssignmentResponse> UpdateAssignmentAsync(Guid id, UpdateNurseAssignmentRequest request, CancellationToken ct = default);
     Task EndAssignmentAsync(Guid id, CancellationToken ct = default);

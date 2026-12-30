@@ -10,6 +10,13 @@ public class NurseAssignmentRepository(AppDbContext db, TimeProvider timeProvide
     private IQueryable<NurseAssignment> Current =>
         db.NurseAssignments.Where(NurseAssignment.EffectiveOn(DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime)));
 
+    public Task<NurseAssignment?> GetHomeVisitAsync(Guid elderlyId, Guid nurseId, CancellationToken ct) =>
+        Current.AsNoTracking()
+            .Include(a => a.Elderly).ThenInclude(p => p.EmergencyContacts)
+            .OrderByDescending(a => a.StartDate).ThenBy(a => a.Id)
+            .FirstOrDefaultAsync(a => a.ElderlyId == elderlyId && a.NurseId == nurseId &&
+                db.Users.Any(u => u.Id == nurseId && u.IsActive), ct);
+
     public Task<NurseAssignment?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.NurseAssignments
             .Include(a => a.Elderly)

@@ -4,6 +4,7 @@ namespace ElderCare.Application.Interfaces.Repositories;
 
 public interface INurseAssignmentRepository
 {
+    Task<NurseAssignment?> GetHomeVisitAsync(Guid elderlyId, Guid nurseId, CancellationToken ct);
     Task<NurseAssignment?> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<NurseAssignment?> GetActiveForElderlyAsync(Guid elderlyId, Guid? nurseId, CancellationToken ct = default);
     Task<List<NurseAssignment>> ListForElderlyAsync(Guid elderlyId, CancellationToken ct = default);

@@ -1,16 +1,18 @@
+using System.Text.Json.Serialization;
+
 namespace ElderCare.Application.Features.NurseProfiles;
 
 public record NurseProfileResponse(
     Guid Id,
     Guid UserId,
     string FullName,
-    string Email,
-    string? PhoneNumber,
-    string LicenseNumber,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Email,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PhoneNumber,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LicenseNumber,
     string Qualification,
     int YearsOfExperience,
     string? Specialization,
     string ServiceArea,
     bool IsAvailable,
-    string? Bio,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Bio,
     DateTimeOffset CreatedAt);
