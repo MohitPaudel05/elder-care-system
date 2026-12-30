@@ -34,8 +34,7 @@ public class AuthController(
     [EnableRateLimiting("auth")]
     public IActionResult ResendVerificationEmail()
     {
-        var id = currentUser.UserId ?? throw new UnauthorizedException("Invalid token.");
-        return verification.TryRequest(id) ? Accepted() : StatusCode(StatusCodes.Status503ServiceUnavailable);
+        return verification.TryRequest(UserId) ? Accepted() : StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
     [HttpPost("verify-email")]
@@ -43,8 +42,7 @@ public class AuthController(
     [EnableRateLimiting("auth")]
     public async Task<IActionResult> VerifyEmail(VerifyEmailRequest request)
     {
-        var id = currentUser.UserId ?? throw new UnauthorizedException("Invalid token.");
-        await verification.VerifyAsync(id, request);
+        await verification.VerifyAsync(UserId, request);
         return NoContent();
     }
 
@@ -73,16 +71,30 @@ public class AuthController(
     [Authorize]
     public async Task<IActionResult> Logout()
     {
-        await authService.LogoutAsync(currentUser.UserId ?? throw new UnauthorizedException("Invalid token."));
+        await authService.LogoutAsync(UserId);
         return NoContent();
     }
+
+    /// <summary>Change the password and sign out all sessions, including this one.</summary>
+    [HttpPost("change-password")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
+    {
+        await authService.ChangePasswordAsync(UserId, request);
+        return NoContent();
+    }
+
+    /// <summary>Update the signed-in user's name or phone. Send null to clear the phone.</summary>
+    [HttpPatch("me")]
+    [Authorize]
+    public async Task<ActionResult<CurrentUserResponse>> UpdateProfile(UpdateProfileRequest request, CancellationToken ct)
+        => Ok(await authService.UpdateProfileAsync(UserId, request, ct));
 
     [HttpGet("me")]
     [Authorize]
     public async Task<ActionResult<CurrentUserResponse>> Me(CancellationToken ct)
-    {
-        var userId = currentUser.UserId
-            ?? throw new UnauthorizedException("Invalid token.");
-        return Ok(await authService.GetCurrentUserAsync(userId, ct));
-    }
+        => Ok(await authService.GetCurrentUserAsync(UserId, ct));
+
+    private Guid UserId => currentUser.UserId ?? throw new UnauthorizedException("Invalid token.");
 }
