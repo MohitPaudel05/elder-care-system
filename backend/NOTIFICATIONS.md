@@ -14,6 +14,16 @@ Email is disabled by default. While disabled the inbox still works and email sta
 
 Messages contain a generic sign-in prompt. After a failed delivery the next attempts are delayed by 1, 2, 4 and 8 minutes. After five failures the row remains failed for review. SMTP delivery is at least once. A crash after server acceptance and before saving delivery status may cause a duplicate. A stable Message-ID is used for retries.
 
+## Password recovery
+
+Password recovery uses the same SMTP settings. It does not put tokens in the visit notification log. Use HTTPS and send all fields in a JSON request body.
+
+1. POST `/api/v1/auth/forgot-password` with `email`. A 202 response means the request was queued. Unknown and inactive accounts receive the same response but no email. If SMTP is disabled or the queue is full, the API returns 503.
+2. Copy the token from the email titled **Reset your WeCare password**. POST `/api/v1/auth/reset-password` with `email`, `token` and `newPassword`. The token expires after 30 minutes. The password must satisfy Identity rules and contain 8–128 characters.
+3. After a 204 response, sign in again. The password change invalidates existing sessions and outstanding reset tokens. Invalid submissions return 400. Both endpoints share the authentication limit of 10 requests per IP per minute and return 429 when exceeded.
+
+All active accounts can recover through their stored mailbox, including families awaiting email verification. The worker attempts one delivery per account per minute per API instance. The 100-entry queue is in memory. After a restart or delivery failure, request a fresh token. Keep Data Protection keys persistent and shared across instances serving the same application.
+
 ## Verification
 
 WECARE_FEATURE_TEST_POSTGRES must point to a disposable loopback PostgreSQL instance with a database name beginning with wecare_test_ and permission to create databases. The tests create uniquely named databases on that instance. Dispose of the test instance after the run. Never point tests at a development or production server.

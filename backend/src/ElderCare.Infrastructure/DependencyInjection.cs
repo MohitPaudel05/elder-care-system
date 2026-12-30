@@ -8,6 +8,7 @@ using ElderCare.Infrastructure.Identity;
 using ElderCare.Infrastructure.Persistence;
 using ElderCare.Infrastructure.Persistence.Seed;
 using ElderCare.Infrastructure.Repositories;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,13 +39,22 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
+        services.AddDataProtection();
         services.AddIdentityCore<ApplicationUser>(options =>
             {
                 options.Password.RequiredLength = 8;
                 options.User.RequireUniqueEmail = true;
             })
             .AddRoles<ApplicationRole>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.Configure<DataProtectionTokenProviderOptions>(options =>
+            options.TokenLifespan = TimeSpan.FromMinutes(PasswordResetService.LifetimeMinutes));
+        services.AddSingleton(System.Threading.Channels.Channel.CreateBounded<string>(100));
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddScoped<IPasswordResetEmail, Services.EmailNotificationService>();
+        services.AddHostedService<PasswordResetWorker>();
 
         services.AddScoped<JwtTokenService>();
         services.AddScoped<ITokenService>(sp => sp.GetRequiredService<JwtTokenService>());
