@@ -40,7 +40,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
 
@@ -52,6 +52,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider t
                 entry.Entity.UpdatedAt = now;
         }
 
-        return base.SaveChangesAsync(cancellationToken);
+        var count = await WriteGuards.SaveAsync(this,
+            () => base.SaveChangesAsync(false, cancellationToken), cancellationToken);
+        if (acceptAllChangesOnSuccess)
+            ChangeTracker.AcceptAllChanges();
+        return count;
     }
 }

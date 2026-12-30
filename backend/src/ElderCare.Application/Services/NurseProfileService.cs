@@ -121,25 +121,9 @@ public class NurseProfileService(
         bool? onlyAvailable = null, string? serviceArea = null, CancellationToken ct = default)
     {
         var profiles = await nurseProfiles.ListAsync(onlyAvailable, serviceArea, ct);
-        var responses = new List<NurseProfileResponse>();
-
-        foreach (var profile in profiles)
-        {
-            try
-            {
-                var user = await userManagement.GetAsync(profile.UserId, ct);
-                if (user.IsActive)
-                {
-                    responses.Add(ToResponse(profile, user));
-                }
-            }
-            catch (NotFoundException)
-            {
-                // Skip orphaned profiles if any
-            }
-        }
-
-        return responses;
+        var nurses = await userManagement.GetNursesAsync(profiles.Select(p => p.UserId), ct);
+        return profiles.Where(p => nurses.TryGetValue(p.UserId, out var user) && user.IsActive)
+            .Select(p => ToResponse(p, nurses[p.UserId])).ToList();
     }
 
     private void EnsureCanEditProfile(Guid targetUserId)

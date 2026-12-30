@@ -18,11 +18,11 @@ public class VisitRepository(AppDbContext db, TimeProvider timeProvider) : IVisi
         VisitStatus? status = null,
         DateOnly? fromDate = null,
         DateOnly? toDate = null,
-        CancellationToken ct = default)
+        int page = 1, int? pageSize = null, CancellationToken ct = default)
     {
         var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
         var current = db.NurseAssignments.Where(NurseAssignment.EffectiveOn(today));
-        var query = db.Visits.Include(v => v.Vitals).Where(v => v.NurseId == nurseId &&
+        var query = db.Visits.AsNoTracking().Include(v => v.Elderly).Include(v => v.Vitals).Where(v => v.NurseId == nurseId &&
             current.Any(a => a.NurseId == nurseId && a.ElderlyId == v.ElderlyId &&
                 (v.AssignmentId == null || v.AssignmentId == a.Id) &&
                 a.StartDate <= v.ScheduledDate && (a.EndDate == null || v.ScheduledDate <= a.EndDate)));
@@ -36,20 +36,29 @@ public class VisitRepository(AppDbContext db, TimeProvider timeProvider) : IVisi
         if (toDate.HasValue)
             query = query.Where(v => v.ScheduledDate <= toDate.Value);
 
-        return query.OrderByDescending(v => v.ScheduledDate).ThenByDescending(v => v.VisitedAt).ToListAsync(ct);
+        return PageAsync(query, page, pageSize, ct);
     }
 
     public Task<List<Visit>> ListByElderlyAsync(
         Guid elderlyId,
         VisitStatus? status = null,
-        CancellationToken ct = default)
+        int page = 1, int? pageSize = null, CancellationToken ct = default)
     {
         var query = db.Visits.Include(v => v.Vitals).Where(v => v.ElderlyId == elderlyId);
 
         if (status.HasValue)
             query = query.Where(v => v.Status == status.Value);
 
-        return query.OrderByDescending(v => v.ScheduledDate).ThenByDescending(v => v.VisitedAt).ToListAsync(ct);
+        return PageAsync(query, page, pageSize, ct);
+    }
+
+    private static Task<List<Visit>> PageAsync(IQueryable<Visit> query, int page, int? size, CancellationToken ct)
+    {
+        var sorted = query.AsNoTracking().OrderByDescending(v => v.ScheduledDate)
+            .ThenByDescending(v => v.VisitedAt).ThenByDescending(v => v.Id);
+        return size is int limit
+            ? sorted.Skip((page - 1) * limit).Take(limit).ToListAsync(ct)
+            : sorted.ToListAsync(ct);
     }
 
     public Task<Visit?> GetLatestCompletedForElderlyAsync(Guid elderlyId, CancellationToken ct = default) =>

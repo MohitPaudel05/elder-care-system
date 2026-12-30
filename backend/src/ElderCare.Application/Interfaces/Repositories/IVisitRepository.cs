@@ -11,11 +11,11 @@ public interface IVisitRepository
         VisitStatus? status = null,
         DateOnly? fromDate = null,
         DateOnly? toDate = null,
-        CancellationToken ct = default);
+        int page = 1, int? pageSize = null, CancellationToken ct = default);
     Task<List<Visit>> ListByElderlyAsync(
         Guid elderlyId,
         VisitStatus? status = null,
-        CancellationToken ct = default);
+        int page = 1, int? pageSize = null, CancellationToken ct = default);
     Task<Visit?> GetLatestCompletedForElderlyAsync(Guid elderlyId, CancellationToken ct = default);
     Task<List<HealthVitals>> GetVitalsHistoryForElderlyAsync(Guid elderlyId, int count = 30, CancellationToken ct = default);
     Task<List<Visit>> ListSchedulingWindowAsync(DateOnly first, DateOnly last, CancellationToken ct = default);

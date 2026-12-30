@@ -17,8 +17,6 @@ public class EmergencyContactService(
     IValidator<CreateEmergencyContactRequest> createValidator,
     IValidator<UpdateEmergencyContactRequest> updateValidator) : IEmergencyContactService
 {
-    private const int MaxContactsPerElderly = 2;
-
     public async Task<EmergencyContactResponse> CreateAsync(
         Guid elderlyId, CreateEmergencyContactRequest request, CancellationToken ct = default)
     {
@@ -26,9 +24,9 @@ public class EmergencyContactService(
         await createValidator.ValidateAndThrowAsync(request, ct);
 
         var existingCount = await emergencyContacts.CountByElderlyIdAsync(elderlyId, ct);
-        if (existingCount >= MaxContactsPerElderly)
+        if (existingCount >= EmergencyContact.MaxPerParent)
         {
-            throw new ConflictException($"An elderly profile cannot have more than {MaxContactsPerElderly} emergency contacts.");
+            throw new ConflictException($"An elderly profile cannot have more than {EmergencyContact.MaxPerParent} emergency contacts.");
         }
 
         var contact = new EmergencyContact

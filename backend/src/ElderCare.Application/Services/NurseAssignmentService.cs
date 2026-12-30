@@ -148,16 +148,7 @@ public class NurseAssignmentService(
         await EnsureAccessToElderlyAsync(elderlyId, ct);
 
         var list = await assignments.ListForElderlyAsync(elderlyId, ct);
-        var parent = await elderly.GetByIdAsync(elderlyId, ct);
-
-        var responses = new List<NurseAssignmentResponse>();
-        foreach (var assignment in list)
-        {
-            var nurseUser = await userManagement.GetAsync(assignment.NurseId, ct);
-            responses.Add(ToResponse(assignment, parent?.FullName ?? "Unknown", nurseUser.FullName, nurseUser.PhoneNumber));
-        }
-
-        return responses;
+        return await MapAssignmentsAsync(list, ct);
     }
 
     public async Task<List<NurseAssignmentResponse>> ListMyAssignmentsAsync(CancellationToken ct = default)
@@ -167,16 +158,7 @@ public class NurseAssignmentService(
             throw new ForbiddenException("Only nurses can view their assigned clients.");
 
         var list = await assignments.ListActiveForNurseAsync(nurseId, ct);
-        var nurseUser = await userManagement.GetAsync(nurseId, ct);
-
-        var responses = new List<NurseAssignmentResponse>();
-        foreach (var assignment in list)
-        {
-            var parent = await elderly.GetByIdAsync(assignment.ElderlyId, ct);
-            responses.Add(ToResponse(assignment, parent?.FullName ?? "Unknown", nurseUser.FullName, nurseUser.PhoneNumber));
-        }
-
-        return responses;
+        return await MapAssignmentsAsync(list, ct);
     }
 
     public async Task<List<NurseAssignmentResponse>> ListAllAsync(bool? onlyActive = null, CancellationToken ct = default)
@@ -185,16 +167,20 @@ public class NurseAssignmentService(
             throw new ForbiddenException("Only administrators can view all nurse assignments.");
 
         var list = await assignments.ListAllAsync(onlyActive, ct);
-        var responses = new List<NurseAssignmentResponse>();
+        return await MapAssignmentsAsync(list, ct);
+    }
 
-        foreach (var assignment in list)
+    private async Task<List<NurseAssignmentResponse>> MapAssignmentsAsync(List<NurseAssignment> list, CancellationToken ct)
+    {
+        var nurses = await userManagement.GetNursesAsync(list.Select(a => a.NurseId), ct);
+        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+        return list.Select(a =>
         {
-            var parent = await elderly.GetByIdAsync(assignment.ElderlyId, ct);
-            var nurseUser = await userManagement.GetAsync(assignment.NurseId, ct);
-            responses.Add(ToResponse(assignment, parent?.FullName ?? "Unknown", nurseUser.FullName, nurseUser.PhoneNumber));
-        }
-
-        return responses;
+            var nurse = nurses.GetValueOrDefault(a.NurseId);
+            var sharePhone = currentUser.Role == Roles.Admin ||
+                (nurse is { IsActive: true } && a.IsActive && a.StartDate <= today && (a.EndDate == null || a.EndDate >= today));
+            return ToResponse(a, a.Elderly.FullName, nurse?.FullName ?? "Unknown", sharePhone ? nurse?.PhoneNumber : null);
+        }).ToList();
     }
 
     private async Task EnsureEligibleAsync(Guid elderlyId, UserResponse nurse, DateOnly start,

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ElderCare.Application.Common.Constants;
 using ElderCare.Application.Features.Visits;
 using ElderCare.Application.Interfaces.Services;
@@ -54,13 +55,19 @@ public class VisitsController(
         [FromQuery] string? status,
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
-        CancellationToken ct)
+        [Range(1, 1000000)] int page = 1, [Range(1, 100)] int? pageSize = null,
+        CancellationToken ct = default)
     {
+        if (page > 1 && pageSize == null) return BadRequest("Specify pageSize when paging.");
         VisitStatus? parsedStatus = null;
-        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<VisitStatus>(status, true, out var s))
-            parsedStatus = s;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<VisitStatus>(status, true, out var parsed) || !Enum.IsDefined(parsed))
+                return BadRequest("Invalid visit status.");
+            parsedStatus = parsed;
+        }
 
-        var visits = await visitService.ListNurseVisitsAsync(parsedStatus, fromDate, toDate, ct);
+        var visits = await visitService.ListNurseVisitsAsync(parsedStatus, fromDate, toDate, page, pageSize, ct);
         return Ok(visits);
     }
 
@@ -69,13 +76,19 @@ public class VisitsController(
     public async Task<ActionResult<List<VisitResponse>>> ListElderlyVisits(
         Guid elderlyId,
         [FromQuery] string? status,
-        CancellationToken ct)
+        [Range(1, 1000000)] int page = 1, [Range(1, 100)] int? pageSize = null,
+        CancellationToken ct = default)
     {
+        if (page > 1 && pageSize == null) return BadRequest("Specify pageSize when paging.");
         VisitStatus? parsedStatus = null;
-        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<VisitStatus>(status, true, out var s))
-            parsedStatus = s;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<VisitStatus>(status, true, out var parsed) || !Enum.IsDefined(parsed))
+                return BadRequest("Invalid visit status.");
+            parsedStatus = parsed;
+        }
 
-        var visits = await visitService.ListElderlyVisitsAsync(elderlyId, parsedStatus, ct);
+        var visits = await visitService.ListElderlyVisitsAsync(elderlyId, parsedStatus, page, pageSize, ct);
         return Ok(visits);
     }
 

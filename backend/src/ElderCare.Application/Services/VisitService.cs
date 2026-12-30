@@ -157,41 +157,29 @@ public class VisitService(
     }
 
     public async Task<List<VisitResponse>> ListNurseVisitsAsync(
-        VisitStatus? status = null, DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default)
+        VisitStatus? status = null, DateOnly? fromDate = null, DateOnly? toDate = null, int page = 1, int? pageSize = null, CancellationToken ct = default)
     {
         var nurseId = RequireUserId();
         if (currentUser.Role != Roles.Nurse)
             throw new ForbiddenException("Only visiting nurses can view this schedule.");
 
         var nurseUser = await userManagement.GetAsync(nurseId, ct);
-        var list = await visits.ListByNurseAsync(nurseId, status, fromDate, toDate, ct);
+        var list = await visits.ListByNurseAsync(nurseId, status, fromDate, toDate, page, pageSize, ct);
 
-        var responses = new List<VisitResponse>();
-        foreach (var v in list)
-        {
-            var parent = await elderly.GetByIdAsync(v.ElderlyId, ct);
-            responses.Add(ToResponse(v, parent?.FullName ?? "Unknown", nurseUser.FullName));
-        }
-
-        return responses;
+        return list.Select(v => ToResponse(v, v.Elderly.FullName, nurseUser.FullName)).ToList();
     }
 
     public async Task<List<VisitResponse>> ListElderlyVisitsAsync(
-        Guid elderlyId, VisitStatus? status = null, CancellationToken ct = default)
+        Guid elderlyId, VisitStatus? status = null, int page = 1, int? pageSize = null, CancellationToken ct = default)
     {
         await EnsureAccessToElderlyAsync(elderlyId, ct);
 
         var parent = await elderly.GetByIdAsync(elderlyId, ct);
-        var list = await visits.ListByElderlyAsync(elderlyId, status, ct);
+        var list = await visits.ListByElderlyAsync(elderlyId, status, page, pageSize, ct);
 
-        var responses = new List<VisitResponse>();
-        foreach (var v in list)
-        {
-            var nurseUser = await userManagement.GetAsync(v.NurseId, ct);
-            responses.Add(ToResponse(v, parent?.FullName ?? "Unknown", nurseUser.FullName));
-        }
-
-        return responses;
+        var nurses = await userManagement.GetNursesAsync(list.Select(v => v.NurseId), ct);
+        return list.Select(v => ToResponse(v, parent?.FullName ?? "Unknown",
+            nurses.GetValueOrDefault(v.NurseId)?.FullName ?? "Unknown")).ToList();
     }
 
     public async Task<VisitResponse?> GetLatestCompletedVisitAsync(Guid elderlyId, CancellationToken ct = default)
