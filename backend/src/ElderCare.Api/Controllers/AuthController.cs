@@ -12,6 +12,7 @@ namespace ElderCare.Api.Controllers;
 [Route("api/v1/auth")]
 public class AuthController(
     IAuthService authService,
+    IPasswordResetService passwordReset,
     IRegistrationService registration,
     ICurrentUser currentUser) : ControllerBase
 {
@@ -26,6 +27,26 @@ public class AuthController(
     [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken ct)
         => StatusCode(StatusCodes.Status201Created, await registration.RegisterFamilyAsync(request, ct));
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public IActionResult ForgotPassword(ForgotPasswordRequest request)
+    {
+        if (!passwordReset.TryRequest(request.Email))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+        return Accepted(new { message = "If the account is eligible, a password reset email will be sent." });
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
+    {
+        await passwordReset.ResetAsync(request);
+        return NoContent();
+    }
 
     /// <summary>Sign out this account on all devices.</summary>
     [HttpPost("logout")]
