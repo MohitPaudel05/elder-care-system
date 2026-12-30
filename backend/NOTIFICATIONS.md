@@ -14,6 +14,18 @@ Email is disabled by default. While disabled the inbox still works and email sta
 
 Messages contain a generic sign-in prompt. After a failed delivery the next attempts are delayed by 1, 2, 4 and 8 minutes. After five failures the row remains failed for review. SMTP delivery is at least once. A crash after server acceptance and before saving delivery status may cause a duplicate. A stable Message-ID is used for retries.
 
+## Email verification
+
+Family registration still returns a session immediately. It also queues a verification message when SMTP is enabled. The API never includes the verification token in its response. Admin-created accounts retain their existing confirmation status. Verification does not restrict existing sign-in or visit workflows.
+
+Use HTTPS and the signed-in user's bearer token for all three requests.
+
+1. GET `/api/v1/auth/me` and check `emailConfirmed`.
+2. If needed, POST `/api/v1/auth/resend-verification-email` without a body. A 202 means the request was accepted. The worker skips inactive or confirmed accounts and repeats within one minute. A 503 means SMTP is disabled or the queue is full.
+3. Copy the token from **Verify your WeCare email address**. POST `/api/v1/auth/verify-email` with a JSON body containing only `token`. The token is valid for 30 minutes. Success returns 204. A malformed, expired, wrong-account or already used token returns 400. Check `/me` again using the same session.
+
+Both POST endpoints share the authentication rate limit. Verification and password recovery share an in-memory queue with independent per-account cooldowns. A restart can discard queued requests. Request another email if needed. A password reset invalidates earlier verification tokens.
+
 ## Password recovery
 
 Password recovery uses the same SMTP settings. It does not put tokens in the visit notification log. Use HTTPS and send all fields in a JSON request body.

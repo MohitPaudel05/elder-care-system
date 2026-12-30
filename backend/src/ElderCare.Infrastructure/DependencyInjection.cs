@@ -50,11 +50,13 @@ public static class DependencyInjection
             .AddDefaultTokenProviders();
 
         services.Configure<DataProtectionTokenProviderOptions>(options =>
-            options.TokenLifespan = TimeSpan.FromMinutes(PasswordResetService.LifetimeMinutes));
-        services.AddSingleton(System.Threading.Channels.Channel.CreateBounded<string>(100));
+            options.TokenLifespan = TimeSpan.FromMinutes(AccountEmailQueue.LifetimeMinutes));
+        services.AddSingleton<AccountEmailQueue>();
+        services.AddScoped<IEmailVerificationService, EmailVerificationService>();
+        services.AddScoped<IVerificationEmail, Services.EmailNotificationService>();
         services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IPasswordResetEmail, Services.EmailNotificationService>();
-        services.AddHostedService<PasswordResetWorker>();
+        services.AddHostedService<AccountEmailWorker>();
 
         services.AddScoped<JwtTokenService>();
         services.AddScoped<ITokenService>(sp => sp.GetRequiredService<JwtTokenService>());

@@ -69,6 +69,7 @@ public class AuthService(
 
         var roles = await userManager.GetRolesAsync(user);
         return new CurrentUserResponse(
-            user.Id, user.FullName, user.Email ?? string.Empty, roles.FirstOrDefault() ?? string.Empty);
+            user.Id, user.FullName, user.Email ?? string.Empty, roles.FirstOrDefault() ?? string.Empty,
+            user.EmailConfirmed);
     }
 }

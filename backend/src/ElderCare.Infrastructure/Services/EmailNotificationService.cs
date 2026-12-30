@@ -8,7 +8,8 @@ using MimeKit;
 
 namespace ElderCare.Infrastructure.Services;
 
-public class EmailNotificationService(IConfiguration configuration) : IEmailNotificationService, IPasswordResetEmail
+public class EmailNotificationService(IConfiguration configuration)
+    : IEmailNotificationService, IPasswordResetEmail, IVerificationEmail
 {
     public Task SendAsync(string recipient, Guid notificationId, CancellationToken ct) =>
         SendMessageAsync(recipient, notificationId, "WeCare account update",
@@ -16,8 +17,13 @@ public class EmailNotificationService(IConfiguration configuration) : IEmailNoti
 
     public Task SendResetAsync(string recipient, string token, CancellationToken ct) =>
         SendMessageAsync(recipient, Guid.NewGuid(), "Reset your WeCare password",
-            $"Use this token to reset your WeCare password within {PasswordResetService.LifetimeMinutes} minutes.\n\n" +
+            $"Use this token to reset your WeCare password within {AccountEmailQueue.LifetimeMinutes} minutes.\n\n" +
             $"{token}\n\nDo not share this token. If you did not request a reset, ignore this email.", ct);
+
+    public Task SendVerificationAsync(string recipient, string token, CancellationToken ct) =>
+        SendMessageAsync(recipient, Guid.NewGuid(), "Verify your WeCare email address",
+            $"Sign in to WeCare and enter this token within {AccountEmailQueue.LifetimeMinutes} minutes to verify your email address.\n\n" +
+            $"{token}\n\nDo not share this token. If you did not request verification, ignore this email.", ct);
 
     private async Task SendMessageAsync(string recipient, Guid id, string subject, string body, CancellationToken ct)
     {

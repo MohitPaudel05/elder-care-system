@@ -13,6 +13,7 @@ public class RegistrationService(
     IUserRepository users,
     IIdentityService identity,
     ITokenService tokens,
+    IEmailVerificationService verification,
     IValidator<RegisterRequest> validator) : IRegistrationService
 {
     public async Task<AuthResponse> RegisterFamilyAsync(RegisterRequest request, CancellationToken ct = default)
@@ -32,6 +33,8 @@ public class RegistrationService(
             new NewUser(request.FullName.Trim(), email, phone, request.Password, Roles.Family, EmailConfirmed: false),
             ct);
 
+        // Registration is committed. If mail is unavailable, the user can request a resend.
+        verification.TryRequest(account.Id);
         return tokens.CreateToken(account);
     }
 }
