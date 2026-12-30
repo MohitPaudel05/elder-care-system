@@ -10,6 +10,8 @@ The worker checks saved visits every 30 seconds. Flagged completions notify link
 
 ## SMTP
 
+Visit email requires an active account with a confirmed email address at delivery. The worker marks ineligible messages Suppressed. In-app alerts remain available to eligible linked users. Verification messages and password recovery are separate from visit alerts.
+
 Email is disabled by default. While disabled the inbox still works and email stays pending. Enabling delivery processes the pending backlog. Review it before enabling. Set Smtp__Enabled, Smtp__Host, Smtp__Port, Smtp__From, Smtp__Username and Smtp__Password through protected runtime configuration. Port 465 uses implicit TLS. Other ports require STARTTLS. Omit credentials only for an authorized relay.
 
 Messages contain a generic sign-in prompt. After a failed delivery the next attempts are delayed by 1, 2, 4 and 8 minutes. After five failures the row remains failed for review. SMTP delivery is at least once. A crash after server acceptance and before saving delivery status may cause a duplicate. A stable Message-ID is used for retries.
