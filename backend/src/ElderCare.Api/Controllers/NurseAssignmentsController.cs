@@ -63,6 +63,12 @@ public class NurseAssignmentsController(INurseAssignmentService assignmentServic
         return Ok(history);
     }
 
+    [HttpGet("api/v1/nurse/parents/{elderlyId:guid}")]
+    [Authorize(Roles = Roles.Nurse)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<NurseParentResponse>> HomeVisit(Guid elderlyId, CancellationToken ct)
+        => Ok(await assignmentService.GetHomeVisitAsync(elderlyId, ct));
+
     [HttpGet("api/v1/nurse/my-assignments")]
     [Authorize(Roles = Roles.Nurse)]
     public async Task<ActionResult<List<NurseAssignmentResponse>>> ListMyAssignments(CancellationToken ct)

@@ -1,3 +1,4 @@
+using ElderCare.Application.Features.EmergencyContacts;
 using ElderCare.Application.Common.Abstractions;
 using ElderCare.Application.Common.Constants;
 using ElderCare.Application.Common.Exceptions;
@@ -20,6 +21,22 @@ public class NurseAssignmentService(
     IValidator<CreateNurseAssignmentRequest> createValidator,
     IValidator<UpdateNurseAssignmentRequest> updateValidator) : INurseAssignmentService
 {
+    public async Task<NurseParentResponse> GetHomeVisitAsync(Guid elderlyId, CancellationToken ct)
+    {
+        if (currentUser.Role != Roles.Nurse)
+            throw new ForbiddenException("Nurse access required.");
+
+        var assignment = await assignments.GetHomeVisitAsync(elderlyId, RequireUserId(), ct)
+            ?? throw new NotFoundException("Parent not found.");
+        var p = assignment.Elderly;
+        var contacts = p.EmergencyContacts.OrderBy(c => c.Priority).ThenBy(c => c.Id)
+            .Select(c => new EmergencyContactResponse(c.Id, p.Id, c.Name, c.PhoneNumber,
+                c.Relationship, c.IsPrimary, c.Priority, c.CreatedAt)).ToList();
+        return new(p.Id, p.FullName, p.DateOfBirth, p.Address, p.BloodGroup, p.MedicalConditions,
+            p.Allergies, p.Medications, assignment.Id, assignment.StartDate, assignment.EndDate,
+            assignment.RecurringDays.Split(',', StringSplitOptions.TrimEntries), assignment.Notes, contacts);
+    }
+
     public async Task<NurseAssignmentResponse> AssignNurseAsync(
         CreateNurseAssignmentRequest request, CancellationToken ct = default)
     {

@@ -21,7 +21,7 @@ public class NurseProfileService(
     public async Task<NurseProfileResponse> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
         var user = await userManagement.GetAsync(userId, ct);
-        if (user.Role != Roles.Nurse)
+        if (user.Role != Roles.Nurse || (!user.IsActive && currentUser.Role != Roles.Admin))
             throw new NotFoundException("Nurse not found.");
 
         var profile = await nurseProfiles.GetByUserIdAsync(userId, ct)
@@ -156,19 +156,23 @@ public class NurseProfileService(
         throw new ForbiddenException("You are not authorized to modify this nurse profile.");
     }
 
-    private static NurseProfileResponse ToResponse(NurseProfile p, UserResponse u) =>
-        new(
+    private NurseProfileResponse ToResponse(NurseProfile p, UserResponse u)
+    {
+        var full = currentUser.Role == Roles.Admin ||
+            (currentUser.Role == Roles.Nurse && currentUser.UserId == p.UserId);
+        return new(
             p.Id,
             p.UserId,
             u.FullName,
-            u.Email,
-            u.PhoneNumber,
-            p.LicenseNumber,
+            full ? u.Email : null,
+            full ? u.PhoneNumber : null,
+            full ? p.LicenseNumber : null,
             p.Qualification,
             p.YearsOfExperience,
             p.Specialization,
             p.ServiceArea,
             p.IsAvailable,
-            p.Bio,
+            full ? p.Bio : null,
             p.CreatedAt);
+    }
 }
