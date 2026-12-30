@@ -4,6 +4,8 @@ namespace ElderCare.Domain.Entities;
 
 public class EmergencyContact : BaseEntity
 {
+    public const int MaxPerParent = 2;
+
     public Guid ElderlyId { get; set; }
     public Elderly Elderly { get; set; } = null!;
 

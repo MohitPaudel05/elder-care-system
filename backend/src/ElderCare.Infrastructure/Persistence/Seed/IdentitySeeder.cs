@@ -47,6 +47,6 @@ public class IdentitySeeder(
                 "Failed to seed admin: " + string.Join("; ", result.Errors.Select(e => e.Description)));
 
         await userManager.AddToRoleAsync(admin, Roles.Admin);
-        logger.LogInformation("Seeded admin user {Email}", email);
+        logger.LogInformation("Seeded the administrator account.");
     }
 }

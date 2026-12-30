@@ -72,7 +72,7 @@ public sealed class NotificationProcessor(AppDbContext db, IEmailNotificationSer
         var permitted = await db.FamilyElderlyLinks.AnyAsync(l => l.UserId == row.UserId &&
                 l.Elderly.Visits.Any(v => v.Id == row.VisitId), ct) ||
             (row.EventType == "Missed" && await ActiveAdmins.ContainsAsync(row.UserId, ct));
-        var email = await db.Users.Where(u => u.Id == row.UserId && u.IsActive)
+        var email = await db.Users.Where(u => u.Id == row.UserId && u.IsActive && u.EmailConfirmed)
             .Select(u => u.Email).SingleOrDefaultAsync(ct);
         if (!permitted || string.IsNullOrWhiteSpace(email))
             row.Status = "Suppressed";

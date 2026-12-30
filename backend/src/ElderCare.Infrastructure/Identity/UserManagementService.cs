@@ -80,6 +80,19 @@ public class UserManagementService(
         return new PagedResult<UserResponse>(items, page, pageSize, total);
     }
 
+    public async Task<Dictionary<Guid, UserResponse>> GetNursesAsync(IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        var keys = ids.Distinct().ToArray();
+        if (keys.Length == 0) return [];
+        var query = from u in db.Users.AsNoTracking()
+                    join membership in db.UserRoles on u.Id equals membership.UserId
+                    join role in db.Roles on membership.RoleId equals role.Id
+                    where keys.Contains(u.Id) && role.Name == "Nurse"
+                    select new UserResponse(u.Id, u.FullName, u.Email ?? "", u.PhoneNumber,
+                        "Nurse", u.IsActive, u.CreatedAt);
+        return await query.ToDictionaryAsync(u => u.Id, ct);
+    }
+
     public async Task<UserResponse> GetAsync(Guid id, CancellationToken ct = default)
     {
         var user = await userManager.FindByIdAsync(id.ToString())

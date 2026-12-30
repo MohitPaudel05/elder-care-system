@@ -20,6 +20,8 @@ public class NotificationDeliveryTests
         var owner = await env.Account("Family");
         var admin = await env.Account("Admin");
         var nurse = await env.Account("Nurse");
+        await db.Users.Where(u => u.Id == owner || u.Id == admin)
+            .ExecuteUpdateAsync(update => update.SetProperty(u => u.EmailConfirmed, true));
         var parent = new Elderly { FullName = "Test Parent", Address = "Test" };
         parent.Links.Add(new FamilyElderly { UserId = owner, IsPrimary = true });
         parent.Visits.Add(new Visit { NurseId = nurse, RequiresAttention = true, Status = VisitStatus.Completed });
@@ -56,6 +58,28 @@ public class NotificationDeliveryTests
         while (await delivery.DeliverNextAsync(default)) { }
         sender.Sent.ShouldBe(1);
         (await db.Notifications.CountAsync(n => n.Status == "Suppressed")).ShouldBe(2);
+    }
+
+    [IsolatedPostgresFact]
+    public async Task UnverifiedFamilyKeepsInboxWithoutEmail()
+    {
+        await using var env = new FeatureDatabase();
+        var db = env.Db;
+        await db.Database.MigrateAsync();
+        var owner = await env.Account("Family");
+        var nurse = await env.Account("Nurse");
+        var parent = new Elderly { FullName = "Test Parent", Address = "Test" };
+        parent.Links.Add(new FamilyElderly { UserId = owner, IsPrimary = true });
+        parent.Visits.Add(new Visit { NurseId = nurse, RequiresAttention = true, Status = VisitStatus.Completed });
+        db.ElderlyProfiles.Add(parent);
+        await db.SaveChangesAsync();
+        var sender = new FakeMail();
+        var processor = new NotificationProcessor(db, sender, TimeProvider.System);
+        await processor.QueueAsync(default);
+        await processor.DeliverNextAsync(default);
+        sender.Sent.ShouldBe(0);
+        (await db.Notifications.SingleAsync(n => n.Channel == "Email")).Status.ShouldBe("Suppressed");
+        (await db.Notifications.SingleAsync(n => n.Channel == "InApp")).Status.ShouldBe("Delivered");
     }
 
     private sealed class FakeMail : ElderCare.Application.Interfaces.External.IEmailNotificationService
