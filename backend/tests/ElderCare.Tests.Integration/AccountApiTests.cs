@@ -13,7 +13,7 @@ using Shouldly;
 
 namespace ElderCare.Tests.Integration;
 
-public class AccountEmailTests
+public class AccountApiTests
 {
     private const string Auth = "/api/v1/auth/";
     private const string Email = "family@example.invalid";
@@ -59,13 +59,84 @@ public class AccountEmailTests
         });
     }
 
-    private static async Task SignUp(HttpClient client, string email)
+    private static async Task SignUp(HttpClient client, string email, string? password = null)
     {
         var response = await client.PostAsJsonAsync(Auth + "register",
-            new { fullName = "Test Family", email, password = Password() });
+            new { fullName = "Test Family", email, password = password ?? Password() });
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var session = await response.Content.ReadFromJsonAsync<AuthResponse>();
         client.DefaultRequestHeaders.Authorization = new("Bearer", session!.AccessToken);
+    }
+
+    [IsolatedPostgresFact]
+    public async Task ProfileUpdatesOnlyTheCallerAndPreservesOmittedFields()
+    {
+        await using var env = new FeatureDatabase();
+        await env.Db.Database.MigrateAsync();
+        await using var api = CreateApi(env, new Inbox(), enabled: false);
+        using var client = api.CreateClient();
+        using var other = api.CreateClient();
+        Task<HttpResponseMessage> Patch(object body) => client.PatchAsJsonAsync(Auth + "me", body);
+        (await Patch(new { fullName = "Test" })).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await SignUp(client, Email);
+        await SignUp(other, "other@example.invalid");
+        var second = await other.GetFromJsonAsync<CurrentUserResponse>(Auth + "me");
+        foreach (var body in new object[]
+        {
+            new { }, new { fullName = " " }, new { fullName = new string('x', 101) },
+            new { phoneNumber = "bad" }, new { phoneNumber = "" },
+            new { fullName = "Test", userId = second!.Id }, new { fullName = "Test", role = "Admin" },
+            new { fullName = "Test", emailConfirmed = true }, new { fullName = "Test", email = second.Email }
+        })
+            (await Patch(body)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var phone = new { phoneNumber = "+9779800000001" };
+        (await Patch(phone)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var update = await Patch(new { fullName = "  Updated Family  " });
+        update.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var profile = await update.Content.ReadFromJsonAsync<CurrentUserResponse>();
+        profile!.FullName.ShouldBe("Updated Family");
+        profile.PhoneNumber.ShouldBe(phone.phoneNumber);
+        profile.Email.ShouldBe(Email);
+        profile.Role.ShouldBe("Family");
+        profile.EmailConfirmed.ShouldBeFalse();
+        (await client.GetFromJsonAsync<CurrentUserResponse>(Auth + "me")).ShouldBe(profile);
+        (await other.PatchAsJsonAsync(Auth + "me", phone)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await other.GetFromJsonAsync<CurrentUserResponse>(Auth + "me")).ShouldBe(second);
+        (await Patch(new { phoneNumber = (string?)null })).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await client.GetFromJsonAsync<CurrentUserResponse>(Auth + "me"))!.PhoneNumber.ShouldBeNull();
+    }
+
+    [IsolatedPostgresFact]
+    public async Task PasswordChangeRequiresCurrentPasswordAndRevokesAllSessions()
+    {
+        await using var env = new FeatureDatabase();
+        await env.Db.Database.MigrateAsync();
+        await using var api = CreateApi(env, new Inbox(), enabled: false);
+        using var client = api.CreateClient();
+        using var otherSession = api.CreateClient();
+        var original = Password();
+        var replacement = Password();
+        Task<HttpResponseMessage> Change(string currentPassword, string newPassword) =>
+            client.PostAsJsonAsync(Auth + "change-password", new { currentPassword, newPassword });
+        Task<HttpResponseMessage> Login(string password) =>
+            otherSession.PostAsJsonAsync(Auth + "login", new { email = Email, password });
+
+        (await Change(original, replacement)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await SignUp(client, Email, original);
+        var login = await Login(original);
+        var session = await login.Content.ReadFromJsonAsync<AuthResponse>();
+        otherSession.DefaultRequestHeaders.Authorization = new("Bearer", session!.AccessToken);
+        (await Change(Password(), replacement)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Change(original, original)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Change(original, "weakpassword")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await otherSession.GetAsync(Auth + "me")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await Change(original, replacement)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.GetAsync(Auth + "me")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await otherSession.GetAsync(Auth + "me")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        otherSession.DefaultRequestHeaders.Authorization = null;
+        (await Login(original)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await Login(replacement)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [IsolatedPostgresFact]

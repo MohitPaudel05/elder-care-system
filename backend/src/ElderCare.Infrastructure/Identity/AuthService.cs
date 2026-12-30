@@ -1,5 +1,6 @@
 using ElderCare.Application.Common.Exceptions;
 using ElderCare.Application.Features.Auth;
+using ElderCare.Application.Interfaces.Repositories;
 
 using FluentValidation;
 
@@ -10,6 +11,7 @@ namespace ElderCare.Infrastructure.Identity;
 public class AuthService(
     UserManager<ApplicationUser> userManager,
     JwtTokenService tokenService,
+    IUserRepository accounts,
     IValidator<LoginRequest> loginValidator) : IAuthService
 {
     private const string InvalidCredentials = "Invalid email or password.";
@@ -61,15 +63,61 @@ public class AuthService(
         return new AuthResponse(token, expiresAt);
     }
 
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request)
+    {
+        var user = await ActiveUserAsync(userId);
+        if (await userManager.IsLockedOutAsync(user))
+            throw new ForbiddenException("Account temporarily locked. Please try again later.");
+        if (request.CurrentPassword == request.NewPassword)
+            throw new ValidationException("Choose a different new password.");
+
+        // Identity verifies the current password and rotates the stamp used for JWT validation.
+        var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
+                await userManager.AccessFailedAsync(user);
+            throw result.ToValidationException();
+        }
+        await userManager.ResetAccessFailedCountAsync(user);
+    }
+
+    public async Task<CurrentUserResponse> UpdateProfileAsync(
+        Guid userId, UpdateProfileRequest request, CancellationToken ct)
+    {
+        var user = await ActiveUserAsync(userId);
+        if (request.HasPhoneNumber && user.PhoneNumber != request.PhoneNumber)
+        {
+            if (request.PhoneNumber is not null && await accounts.PhoneExistsAsync(request.PhoneNumber, ct))
+                throw new ConflictException("This phone number is already in use.");
+            user.PhoneNumber = request.PhoneNumber;
+            user.PhoneNumberConfirmed = false;
+        }
+        if (request.FullName is not null)
+            user.FullName = request.FullName.Trim();
+
+        var result = await userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new ConflictException("Could not save the profile. Reload it and try again.");
+        return await ProfileAsync(user);
+    }
+
     public async Task<CurrentUserResponse> GetCurrentUserAsync(Guid userId, CancellationToken ct = default)
+        => await ProfileAsync(await ActiveUserAsync(userId));
+
+    private async Task<ApplicationUser> ActiveUserAsync(Guid userId)
     {
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null || !user.IsActive)
             throw new NotFoundException("User not found.");
+        return user;
+    }
 
+    private async Task<CurrentUserResponse> ProfileAsync(ApplicationUser user)
+    {
         var roles = await userManager.GetRolesAsync(user);
         return new CurrentUserResponse(
             user.Id, user.FullName, user.Email ?? string.Empty, roles.FirstOrDefault() ?? string.Empty,
-            user.EmailConfirmed);
+            user.EmailConfirmed, user.PhoneNumber);
     }
 }
