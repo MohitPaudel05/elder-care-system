@@ -13,6 +13,7 @@ namespace ElderCare.Api.Controllers;
 public class AuthController(
     IAuthService authService,
     IPasswordResetService passwordReset,
+    IEmailVerificationService verification,
     IRegistrationService registration,
     ICurrentUser currentUser) : ControllerBase
 {
@@ -27,6 +28,25 @@ public class AuthController(
     [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken ct)
         => StatusCode(StatusCodes.Status201Created, await registration.RegisterFamilyAsync(request, ct));
+
+    [HttpPost("resend-verification-email")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public IActionResult ResendVerificationEmail()
+    {
+        var id = currentUser.UserId ?? throw new UnauthorizedException("Invalid token.");
+        return verification.TryRequest(id) ? Accepted() : StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    [HttpPost("verify-email")]
+    [Authorize]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> VerifyEmail(VerifyEmailRequest request)
+    {
+        var id = currentUser.UserId ?? throw new UnauthorizedException("Invalid token.");
+        await verification.VerifyAsync(id, request);
+        return NoContent();
+    }
 
     [HttpPost("forgot-password")]
     [AllowAnonymous]

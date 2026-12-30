@@ -1,22 +1,15 @@
-using System.Threading.Channels;
 using ElderCare.Application.Features.Auth;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Configuration;
 
 namespace ElderCare.Infrastructure.Identity;
 
 public sealed class PasswordResetService(
     UserManager<ApplicationUser> users,
-    Channel<string> requests,
-    IConfiguration configuration) : IPasswordResetService
+    AccountEmailQueue queue) : IPasswordResetService
 {
-    public const int LifetimeMinutes = 30;
-
     // Keep account lookup and SMTP latency out of the anonymous response.
-    public bool TryRequest(string email) =>
-        bool.TryParse(configuration["Smtp:Enabled"], out var enabled) && enabled &&
-        requests.Writer.TryWrite(email.Trim());
+    public bool TryRequest(string email) => queue.TryEnqueue(new ResetEmailRequest(email.Trim()));
 
     public async Task ResetAsync(ResetPasswordRequest request)
     {
