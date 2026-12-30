@@ -30,8 +30,6 @@ public class VisitService(
         if (currentUser.Role != Roles.Nurse)
             throw new ForbiddenException("Only visiting nurses can record and complete visits.");
 
-        await completeValidator.ValidateAndThrowAsync(request, ct);
-
         var visit = await visits.GetByIdAsync(visitId, ct)
             ?? throw new NotFoundException("Visit not found.");
 
@@ -41,10 +39,18 @@ public class VisitService(
         if (visit.Status == VisitStatus.Scheduled && !await assignments.CanManageVisitAsync(visit, ct))
             throw new ForbiddenException("A current assignment covering the scheduled visit is required.");
 
+        if (visit.Status != VisitStatus.Scheduled)
+            throw new ConflictException("Only scheduled visits can be completed.");
+
+        await completeValidator.ValidateAndThrowAsync(request, ct);
         var now = timeProvider.GetUtcNow();
         var visitedAt = request.VisitedAt?.ToUniversalTime() ?? now;
         if (visitedAt > now)
             throw new FluentValidation.ValidationException("Visit time cannot be in the future.");
+
+        var visitDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(visitedAt, timeProvider.LocalTimeZone).DateTime);
+        if (visitDay != visit.ScheduledDate)
+            throw new ValidationException("Visit time must fall on the scheduled date in the care time zone.");
 
         var completed = visit.TryComplete(
             visitedAt,

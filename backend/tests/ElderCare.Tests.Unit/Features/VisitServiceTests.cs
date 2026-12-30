@@ -45,7 +45,7 @@ public class VisitServiceTests
         _currentUser.Role.Returns(Roles.Nurse);
         _currentUser.UserId.Returns(nurseId);
         var request = new CreateAdHocVisitRequest(Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-1),
-            null, null, false, null, null);
+            null, "Assessment", false, null, null);
 
         await Should.ThrowAsync<NotFoundException>(() => CreateService().CreateAdHocVisitAsync(request));
 
@@ -67,7 +67,7 @@ public class VisitServiceTests
         _elderly.GetByIdAsync(parentId).Returns(new Elderly { Id = parentId, FullName = "Test Parent" });
         _userManagement.GetAsync(nurseId).Returns(new UserResponse(
             nurseId, "Test Nurse", "nurse@example.com", null, Roles.Nurse, true, time));
-        var request = new CreateAdHocVisitRequest(parentId, time, null, null, false, null, null);
+        var request = new CreateAdHocVisitRequest(parentId, time, null, "Assessment", false, null, null);
 
         var result = await CreateService().CreateAdHocVisitAsync(request);
 
@@ -83,7 +83,7 @@ public class VisitServiceTests
         _currentUser.Role.Returns(Roles.Nurse);
         _currentUser.UserId.Returns(Guid.NewGuid());
         var request = new CreateAdHocVisitRequest(Guid.NewGuid(), DateTimeOffset.UtcNow.AddDays(1),
-            null, null, false, null, null);
+            null, "Assessment", false, null, null);
 
         await Should.ThrowAsync<FluentValidation.ValidationException>(() => CreateService().CreateAdHocVisitAsync(request));
         _visits.DidNotReceive().Add(Arg.Any<Visit>());
@@ -116,6 +116,7 @@ public class VisitServiceTests
             Id = visitId,
             ElderlyId = Guid.NewGuid(),
             NurseId = anotherNurseId,
+            ScheduledDate = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime),
             Status = VisitStatus.Scheduled
         };
 
@@ -144,6 +145,7 @@ public class VisitServiceTests
             Id = visitId,
             ElderlyId = elderlyId,
             NurseId = nurseId,
+            ScheduledDate = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime),
             Status = VisitStatus.Scheduled
         };
 
@@ -191,7 +193,7 @@ public class VisitServiceTests
     public async Task CompleteVisit_FutureTime_DoesNotChangeVisit()
     {
         var visit = SetupNurseVisit();
-        var request = new CompleteVisitRequest(DateTimeOffset.UtcNow.AddDays(1), null, null, false, null, null);
+        var request = new CompleteVisitRequest(DateTimeOffset.UtcNow.AddDays(1), null, "Assessment", false, null, null);
         await Should.ThrowAsync<FluentValidation.ValidationException>(
             () => CreateService().CompleteVisitAsync(visit.Id, request));
         visit.Status.ShouldBe(VisitStatus.Scheduled);
@@ -229,6 +231,7 @@ public class VisitServiceTests
         var service = CreateService();
         var time = DateTimeOffset.UtcNow.AddMinutes(-1);
 
+        visit.ScheduledDate = DateOnly.FromDateTime(time.LocalDateTime);
         var result = adHoc
             ? await service.CreateAdHocVisitAsync(new(visit.ElderlyId, time, null, null, true, "Review", null))
             : await service.CompleteVisitAsync(visit.Id, new(time, null, null, true, "Review", null));
@@ -248,9 +251,33 @@ public class VisitServiceTests
             visit.Id, new(null, null, null, true, "Review", null)));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public async Task CompletionMustMatchTheScheduledLocalDate(int offset)
+    {
+        var visit = SetupNurseVisit();
+        visit.ScheduledDate = visit.ScheduledDate.AddDays(offset);
+        await Should.ThrowAsync<FluentValidation.ValidationException>(() => CreateService()
+            .CompleteVisitAsync(visit.Id, new(null, "Stable", null, false, null, null)));
+        visit.Status.ShouldBe(VisitStatus.Scheduled);
+        _unitOfWork.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void EmptyAndContextOnlyAssessmentsAreRejected()
+    {
+        var empty = new HealthVitalsDto(null, null, null, "Random", null, null, null, null);
+        _completeValidator.Validate(new CompleteVisitRequest(null, " ", null, false, null, null)).IsValid.ShouldBeFalse();
+        _completeValidator.Validate(new CompleteVisitRequest(null, null, null, false, null, empty)).IsValid.ShouldBeFalse();
+        _adHocValidator.Validate(new CreateAdHocVisitRequest(Guid.NewGuid(), DateTimeOffset.UtcNow,
+            null, null, false, null, null)).IsValid.ShouldBeFalse();
+    }
+
     private Visit SetupNurseVisit()
     {
-        var visit = new Visit { NurseId = Guid.NewGuid(), ElderlyId = Guid.NewGuid() };
+        var visit = new Visit { NurseId = Guid.NewGuid(), ElderlyId = Guid.NewGuid(),
+            ScheduledDate = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime) };
         _currentUser.Role.Returns(Roles.Nurse);
         _currentUser.UserId.Returns(visit.NurseId);
         _visits.GetByIdAsync(visit.Id).Returns(visit);
@@ -275,6 +302,7 @@ public class VisitServiceTests
             Id = visitId,
             ElderlyId = Guid.NewGuid(),
             NurseId = nurseId,
+            ScheduledDate = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime),
             Status = VisitStatus.Scheduled
         };
 
