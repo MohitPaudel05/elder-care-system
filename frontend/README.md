@@ -1,6 +1,6 @@
 # WeCare frontend
 
-The foundation includes React, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query and Axios. The root page is a component preview with two fictional visits. No patient data is loaded or saved.
+The foundation includes React, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query and Axios. The root page introduces WeCare. The component preview at `/preview` shows two fictional visits. No patient data is loaded or saved.
 
 ## Start locally
 
@@ -27,7 +27,7 @@ dotnet dev-certs https --export-path .certs/localhost.pem --format PEM
 
 - `src/index.css` defines the shared color palette, typography and radii. Inter is bundled locally.
 - `src/components/ui` contains the button, badge and card. `components.json` sets shadcn aliases. The WeCare wordmark lives in `src/components/Brand.tsx`.
-- `src/App.tsx` defines routes. Replace the preview at `/` when developing the landing page.
+- `src/App.tsx` defines routes. The landing page uses an AI-generated illustration of a fictional home visit, stored locally as `public/home-visit.jpg`.
 - `src/api/client.ts` exports the same-origin Axios client for `/api/v1`. Authentication is a later feature.
 - `src/main.tsx` sets up the router and query provider. The production host must route API and health requests to the backend and other client routes to index.html.
 
