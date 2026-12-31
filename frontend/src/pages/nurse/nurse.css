@@ -1,0 +1,79 @@
+.nd { min-height: 100svh; background: #f3f8fc; color: #0a1124; padding-bottom: calc(6rem + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+.nd-wrap { width: min(92%, 68rem); margin-inline: auto; }
+.nd-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.nd header, .nd nav { background: white; box-shadow: 0 2px 14px #13354a0d; }
+.nd header .nd-row { padding-block: .55rem; }
+.nd header img { width: 1.28em; }
+.nd header a:first-child { font-size: clamp(1.55rem, 5vw, 2rem); }
+.nd-bell, .nd-picker button, .nd-modal .nd-row button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; }
+.nd-bell { margin-left: auto; position: relative; }
+.nd-bell span { position: absolute; top: 7px; right: 8px; width: 11px; height: 11px; border: 2px solid white; border-radius: 50%; background: #008675; }
+.nd-avatar { display: grid; place-items: center; flex: none; font-weight: 720; letter-spacing: -.04em; height: 2.7em; aspect-ratio: 1; border-radius: 50%; color: #0b7166; background: linear-gradient(145deg,#e0f7f2,#c1e9e3); }
+.nd main { padding-block: clamp(1rem, 3vw, 2.25rem); }
+.nd h1,.nd h2,.nd h3,.nd strong { font-weight: 760; letter-spacing: -.035em; line-height: 1.2; }
+.nd h1 { font-size: clamp(1.85rem, 5vw, 2.55rem); }
+.nd h2 { font-size: clamp(1.3rem, 3.3vw, 1.65rem); }
+.nd h3 { font-size: 1.15rem; }
+.nd-date { font-size: clamp(1rem, 2.4vw, 1.25rem); color: #475569; margin-top: .2rem; }
+.nd-picker { margin-top: 1rem; }
+.nd-picker input, .nd-form :is(input:not([type=checkbox]),select,textarea) { min-width: 0; border: 1px solid #bdccd6; border-radius: .65rem; background: white; min-height: 44px; padding: .5rem; font-size: 1rem; font-weight: 450; }
+.nd-week { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: clamp(4px,1.25vw,1rem); margin: 1.15rem 0; }
+.nd-week button, .nd-card { border: 1px solid #cfdae4; background: white; }
+.nd-week button { display: grid; place-items: center; gap: .15rem; padding-block: clamp(.38rem, 1.5vw, .8rem); font-size: clamp(.75rem,3.2vw,1rem); border-radius: .66rem; }
+.nd-week strong { font-size: 1.42em; }
+.nd-week button[aria-pressed=true] { background: #007e70; border-color: #007e70; color: white; }
+.nd-week button:hover, .nd-compact:hover { border-color: #007e70; }
+.nd-progress h3 { font-size: clamp(1rem, 3vw, 1.22rem); }
+.nd progress { display: block; appearance: none; background: #c7e6e1; height: .65rem; width: 100%; border-radius: 2rem; overflow: hidden; margin-top: .55rem; }
+.nd progress::-webkit-progress-bar { background: #c7e6e1; }
+.nd progress::-webkit-progress-value { background: #008170; border-radius: 2rem; }
+.nd progress::-moz-progress-bar { background: #008170; border-radius: 2rem; }
+.nd main > section + section { margin-top: 1.35rem; }
+.nd-cards { display: grid; gap: .85rem; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: .75rem; }
+.nd-card { display: flex; flex-direction: column; justify-content: space-between; gap: .8rem; border-radius: 1rem; padding: clamp(.75rem,2vw,1.25rem); box-shadow: 0 4px 12px #12314a0b; }
+.nd-person { display: flex; align-items: center; gap: clamp(.75rem,2vw,1.1rem); }
+.nd-person h3 { font-size: clamp(1.15rem, 4.55vw, 1.45rem); }
+.nd-person .nd-avatar { font-size: 1.65rem; height: clamp(3.6rem, 19vw, 5.75rem); }
+.nd-person p { color: #27364a; font-size: clamp(.88rem,2.5vw,1rem); }
+.nd-age { display: inline-block; padding: .08rem .7rem; font-weight: 650; font-size: .88rem; border-radius: 2rem; background: #dff4ee; color: #006758; margin-block: .3rem; }
+.nd-actions { display: flex; gap: .65rem; }
+.nd-actions button, .nd-form button { flex: 1; height: auto; min-height: 44px; font-size: clamp(.88rem,3.6vw,1.05rem); border-radius: .65rem; font-weight: 650; padding-inline: .35rem; }
+.nd-actions [data-variant=outline] { color: #00695f; border-color: #00776b; background: white; }
+.nd-actions [data-variant=outline]:hover { background: #e5f7f4; }
+.nd-compact { flex-direction: row; text-align: left; justify-content: start; padding-block: .7rem; }
+.nd-compact .nd-avatar { height: 3.2rem; font-size: 1.1rem; }
+.nd-compact strong { font-size: 1.1rem; }
+.nd nav { position: fixed; bottom: 0; inset-inline: 0; border-top: 1px solid #d8e2eb; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -4px 12px #16304709; }
+.nd nav .nd-wrap { display: grid; grid-template-columns: repeat(4,1fr); }
+.nd nav :is(button,a) { display: grid; place-items: center; gap: .22rem; font-size: .88rem; padding-block: .6rem; }
+.nd nav :is([aria-current],a:hover,button:hover) { color: #007164; font-weight: 700; }
+.nd .fd { min-height: auto; background: transparent; font-size: 1rem; }
+.nd-modal { width: min(94vw, 36rem); max-height: 92dvh; padding: 0 1.2rem 1.3rem; margin: auto; border-radius: 1.15rem; color: inherit; }
+.nd-modal::backdrop { background: #0a213966; }
+.nd-modal > .nd-row { position: sticky; top: 0; background: white; padding: .7rem 0; z-index: 1; }
+.nd-modal > .nd-row button { margin-right: -.6rem; }
+.nd-info { margin-block: 1rem; }
+.nd-info div { border-top: 1px solid #dae4eb; padding-block: .6rem; white-space: pre-line; }
+.nd-info dt,.nd-form label { font-weight: 620; }
+.nd-form p:not([role]), .nd-info dd, .nd-form small { color: #475569; font-weight: 400; }
+.nd-form fieldset { margin-top: .85rem; min-width: 0; }
+.nd-form label { min-width: 0; font-size: .94rem; }
+.nd-form :is(input:not([type=checkbox]),select,textarea) { display: block; width: 100%; margin-top: .3rem; scroll-margin-block: 6rem; }
+.nd-form input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: #007e70; }
+@media(max-width:760px) {
+  .nd-cards { grid-template-columns: minmax(0,1fr); margin-top: .55rem; gap: .65rem; }
+  .nd-card { padding: .62rem .75rem; gap: .55rem; }
+  .nd main > section + section { margin-top: 1rem; }
+  .nd-week { margin-block: .9rem; }
+  .nd-compact .nd-avatar { height: 2.8rem; }
+  .nd-person .nd-age { margin-block: .18rem; }
+  .nd-person p { font-size: .86rem; }
+  .nd-compact { padding-block: .45rem; }
+  .nd-wrap { max-width: 34rem; }
+  .nd header .nd-row { padding-block: .35rem; gap: .6rem; }
+  .nd nav :is(button,a) { font-size: .78rem; }
+}
+@media(min-width:761px) {
+  .nd nav .nd-wrap { max-width: 42rem; }
+  .nd nav :is(button,a) { display: flex; justify-content: center; gap: .65rem; padding-block: 1.2rem; font-size: 1rem; }
+}

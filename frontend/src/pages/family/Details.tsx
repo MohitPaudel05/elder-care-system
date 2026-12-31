@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { ArrowRight, CalendarDays, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { formatDate, pressure, useData, useRequest, type Alert, type Page, type Parent, type Reading, type Visit } from './data'
+import { formatDate, pressure, useData, useRequest, type Alert, type Page, type Parent, type Reading, type Visit } from '../dashboard/data'
 
 export function Result<T>({ query, children }: { query: UseQueryResult<T>; children: (value: T) => ReactNode }) {
   if (query.isError) return <div role="alert">Could not load this information. <button className="fd-link" onClick={() => query.refetch()}>Retry</button></div>
@@ -69,7 +69,7 @@ export function Records({ readings }: { readings: Reading[] }) {
   </section>
 }
 
-function VisitDetails({ visit }: { visit: Visit }) {
+export function VisitDetails({ visit }: { visit: Visit }) {
   return <div className="fd-detail">
     <h3>{visit.elderlyName} · {formatDate(visit.scheduledDate)} · {visit.status}</h3>
     <p>Nurse: {visit.nurseName}</p>
@@ -135,7 +135,7 @@ export function Notifications() {
   const request = useRequest()
   const read = useMutation({
     mutationFn: (id: string) => request('/notifications/' + id + '/read', undefined, {}),
-    onSuccess: () => cache.invalidateQueries({ predicate: q => q.queryKey[0] === 'family' && String(q.queryKey[1]).startsWith('/notifications') }),
+    onSuccess: () => cache.invalidateQueries({ predicate: q => String(q.queryKey[1]).startsWith('/notifications') }),
   })
   return <section className="fd-card"><h2>Notifications</h2>
     {read.isError && <p role="alert">Unable to mark as read. Please try again.</p>}

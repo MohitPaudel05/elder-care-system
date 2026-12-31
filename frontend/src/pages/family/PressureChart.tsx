@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatDate, pressure, type Reading } from './data'
+import { formatDate, pressure, type Reading } from '../dashboard/data'
 
 export function PressureChart({ history }: { history: Reading[] }) {
   const [count, setCount] = useState(6)

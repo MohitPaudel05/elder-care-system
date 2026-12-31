@@ -5,8 +5,8 @@ import { Activity, Bell, CalendarDays, CalendarPlus, ChevronRight, Droplet, File
   HeartPulse, House, Menu, Settings, Stethoscope, Users, UsersRound, X } from 'lucide-react'
 import { Brand } from '@/components/Brand'
 import { Button } from '@/components/ui/button'
-import { FamilyContext, age, dayKey, formatDate, initials, pressure, upcoming, useData, useParents,
-  type Family, type Parent, type Reading, type Visit } from './data'
+import { DashboardContext, age, dayKey, formatDate, initials, pressure, upcoming, useData, useParents,
+  type DashboardProps, type Parent, type Reading, type Visit } from '../dashboard/data'
 import { AddParent, History, Members, Notifications, Profile, Records, Result, VisitList } from './Details'
 import { PressureChart } from './PressureChart'
 import './dashboard.css'
@@ -97,7 +97,7 @@ function Care({ parent, view, go, today }: { parent: Parent; view: View; go: (vi
   }
 }
 
-function Dashboard({ session: { user } }: Family) {
+function Dashboard({ session: { user } }: DashboardProps) {
   const [view, setView] = useState<View>('Overview')
   const [selected, select] = useState('')
   const [expanded, expand] = useState(false)
@@ -180,6 +180,6 @@ function Dashboard({ session: { user } }: Family) {
   </div>
 }
 
-export function FamilyDashboard(props: Family) {
-  return <FamilyContext.Provider value={props}><Dashboard {...props} /></FamilyContext.Provider>
+export function FamilyDashboard(props: DashboardProps) {
+  return <DashboardContext.Provider value={props}><Dashboard {...props} /></DashboardContext.Provider>
 }
