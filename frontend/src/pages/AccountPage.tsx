@@ -66,7 +66,7 @@ export function AccountPage({ session, verifying, end, confirm }: {
         <Button asChild className="h-12 w-full rounded-xl"><Link to="/verify-email">Verify email</Link></Button>
       )}
       {notice && <p role="status" className="mt-4 text-success">{notice}</p>}
-      {!verifying && user.role === 'Family' && <Link className="mt-4 block text-center text-primary" to="/family">Back to dashboard</Link>}
+      {!verifying && user.role !== 'Admin' && <Link className="mt-4 block text-center text-primary" to={homes[user.role]}>Back to dashboard</Link>}
       {error && <p role="alert" className="mt-4 text-destructive">{error}</p>}
       <Button disabled={busy} variant="ghost" className="mt-5 h-11 w-full" onClick={() => run('logout')}>
         Sign out on all devices

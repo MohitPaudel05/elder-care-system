@@ -5,6 +5,10 @@ const password = 'Test-Only42!'
 const ticket = { accessToken: 'test-session', expiresAt: new Date(Date.now() + 3600000).toISOString() }
 
 async function mockAccount(page: Page, role: string, emailConfirmed = true) {
+  if (role === 'Nurse') {
+    await page.route('**/api/v1/nurse/visits?*', route => route.fulfill({ json: [] }))
+    await page.route('**/api/v1/notifications/unread-count', route => route.fulfill({ json: { count: 0 } }))
+  }
   if (role === 'Family') {
     await page.route('**/api/v1/elderly?*', route => route.fulfill({ json: { items: [], totalCount: 0 } }))
     await page.route('**/api/v1/notifications/unread-count', route => route.fulfill({ json: { count: 0 } }))
@@ -35,12 +39,14 @@ for (const role of ['Admin', 'Nurse', 'Family']) {
     await page.goto('/admin')
     await expect(page).toHaveURL(/\/login$/)
     await login(page)
-    await expect(page.getByRole('heading', { name: role === 'Family' ? 'Add your first parent' : role + ' account' })).toBeVisible()
+    const heading = { Family: 'Add your first parent', Nurse: 'Today’s visits', Admin: 'Admin account' }[role]
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible()
     await page.evaluate(() => {
       history.pushState({}, '', location.pathname === '/admin' ? '/nurse' : '/admin')
       dispatchEvent(new PopStateEvent('popstate'))
     })
     await expect(page).toHaveURL(new RegExp('/' + role.toLowerCase() + '$'))
+    if (role === 'Nurse') await page.getByRole('link', { name: 'Profile' }).click()
     if (role === 'Family') {
       const menu = page.getByRole('button', { name: 'Toggle family navigation' })
       if (await menu.isVisible()) await menu.click()

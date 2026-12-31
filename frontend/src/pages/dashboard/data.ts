@@ -15,18 +15,18 @@ export type Reading = {
   temperatureCelsius: number | null; weightKg: number | null
 }
 export type Visit = {
-  id: string; nurseName: string; scheduledDate: string; visitedAt: string | null; elderlyName: string
+  id: string; elderlyId: string; nurseName: string; scheduledDate: string; visitedAt: string | null; elderlyName: string
   status: 'Scheduled' | 'Completed' | 'Missed' | 'Cancelled'; requiresAttention: boolean
   generalCondition: string | null; observations: string | null; attentionDetails: string | null
   vitals: Reading | null
 }
 export type Page<T> = { items: T[]; totalCount: number }
 export type Alert = { id: string; visitId: string; eventType: string; createdAt: string; readAt: string | null }
-export type Family = { session: Session; end: () => void }
-export const FamilyContext = createContext<Family | null>(null)
+export type DashboardProps = { session: Session; end: () => void }
+export const DashboardContext = createContext<DashboardProps | null>(null)
 
 export function useRequest() {
-  const { session, end } = useContext(FamilyContext)!
+  const { session, end } = useContext(DashboardContext)!
   return async function request<T>(path: string, signal?: AbortSignal, body?: object): Promise<T> {
     try {
       const response = await api.request<T>({ url: path, signal, ...authorized(session.token),
@@ -42,8 +42,9 @@ export function useRequest() {
 
 export function useData<T>(path: string, refetchInterval?: number) {
   const request = useRequest()
+  const { session } = useContext(DashboardContext)!
   return useQuery({
-    queryKey: ['family', path],
+    queryKey: [session.user.role.toLowerCase(), path],
     refetchInterval,
     queryFn: ({ signal }) => request<T>(path, signal),
   })

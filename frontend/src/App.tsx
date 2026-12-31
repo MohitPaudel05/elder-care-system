@@ -5,6 +5,7 @@ import { homes, type Session } from '@/api/auth'
 import { AuthPage } from '@/pages/AuthPage'
 import { AccountPage } from '@/pages/AccountPage'
 import { FamilyDashboard } from '@/pages/family/FamilyDashboard'
+import { NurseDashboard } from '@/pages/nurse/NurseDashboard'
 import { Button } from '@/components/ui/button'
 import { Brand } from '@/components/Brand'
 import { FoundationPreview } from '@/pages/FoundationPreview'
@@ -32,12 +33,13 @@ export default function App() {
   const home = session ? homes[session.user.role] : '/login'
   function account(path: string) {
     const verifying = path === '/verify-email'
-    const settings = path === '/family/account' && home === '/family'
+    const settings = path === home + '/account'
     if (!session || (verifying ? session.user.emailConfirmed : !settings && path !== home))
       return <Navigate replace to={home} />
     const token = session.token
     const end = () => setSession(current => current?.token === token ? null : current)
     if (path === '/family') return <FamilyDashboard session={session} end={end} />
+    if (path === '/nurse') return <NurseDashboard session={session} end={end} />
     return <AccountPage key={path} session={session} verifying={verifying}
       end={end}
       confirm={() => setSession(current => current?.token === token
@@ -52,7 +54,7 @@ export default function App() {
           : <AuthPage key={mode} mode={mode} onSession={setSession} />} />
       )}
       <Route path="/account" element={<Navigate replace to={home} />} />
-      {['/verify-email', '/family/account', ...Object.values(homes)].map(path =>
+      {['/verify-email', '/family/account', '/nurse/account', ...Object.values(homes)].map(path =>
         <Route key={path} path={path} element={account(path)} />
       )}
       <Route path="/preview" element={<FoundationPreview />} />
