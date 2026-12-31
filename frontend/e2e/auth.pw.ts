@@ -5,6 +5,10 @@ const password = 'Test-Only42!'
 const ticket = { accessToken: 'test-session', expiresAt: new Date(Date.now() + 3600000).toISOString() }
 
 async function mockAccount(page: Page, role: string, emailConfirmed = true) {
+  if (role === 'Family') {
+    await page.route('**/api/v1/elderly?*', route => route.fulfill({ json: { items: [], totalCount: 0 } }))
+    await page.route('**/api/v1/notifications/unread-count', route => route.fulfill({ json: { count: 0 } }))
+  }
   await page.route('**/api/v1/auth/me', route => {
     expect(route.request().headers().authorization).toBe('Bearer test-session')
     return route.fulfill({ json: { email, role, emailConfirmed, fullName: 'Test User' } })
@@ -31,12 +35,17 @@ for (const role of ['Admin', 'Nurse', 'Family']) {
     await page.goto('/admin')
     await expect(page).toHaveURL(/\/login$/)
     await login(page)
-    await expect(page.getByRole('heading', { name: role + ' account' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: role === 'Family' ? 'Add your first parent' : role + ' account' })).toBeVisible()
     await page.evaluate(() => {
       history.pushState({}, '', location.pathname === '/admin' ? '/nurse' : '/admin')
       dispatchEvent(new PopStateEvent('popstate'))
     })
     await expect(page).toHaveURL(new RegExp('/' + role.toLowerCase() + '$'))
+    if (role === 'Family') {
+      const menu = page.getByRole('button', { name: 'Toggle family navigation' })
+      if (await menu.isVisible()) await menu.click()
+      await page.getByRole('link', { name: 'Settings' }).click()
+    }
     await page.getByRole('button', { name: /Sign out/ }).click()
     await expect(page).toHaveURL(/\/login$/)
     await page.goBack()
@@ -96,7 +105,8 @@ test('registration omits role and supports verification and resend', async ({ pa
   await expect(page.getByRole('status')).toContainText('requested')
   await page.getByLabel('Verification token').fill('valid+/=')
   await page.getByRole('button', { name: 'Verify email' }).click()
-  await expect(page.getByText('Email verified')).toBeVisible()
+  await expect(page.getByText('Add your first parent')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Verify email' })).toHaveCount(0)
   await expect(page).toHaveURL(/\/family$/)
   await page.reload()
   await expect(page).toHaveURL(/\/login$/)

@@ -27,9 +27,15 @@ dotnet dev-certs https --export-path .certs/localhost.pem --format PEM
 
 - Use `/register` for a family account or `/login` for any existing account. Registration opens `/verify-email`. Signed-in users can return to verification from their account and request another token.
 - Use `/forgot-password` to request a token, then paste it into `/reset-password`. Both email flows require working backend mail delivery.
-- The API supplies the role through `/auth/me`. The protected routes `/family`, `/nurse` and `/admin` show account details pending dashboard development. The API enforces permissions.
+- The API supplies the role through `/auth/me`. Family members land on `/family` and open Settings for account details and logout. The protected routes `/nurse` and `/admin` show account details pending dashboard development. The API enforces permissions.
 - The session lives in memory. Refreshing or closing the tab requires signing in again. Use **Sign out on all devices** to revoke sessions on the server.
 - Browser tests intercept the account API with fictional responses. They do not exercise PostgreSQL or SMTP.
+
+## Family dashboard
+
+The dashboard loads linked parents and their visits from the API. My parents supports registration and viewing profiles. Primary family members can view the access list. Notifications can be opened and marked as read. The unread count refreshes every minute while the dashboard is active.
+
+Dates use Nepal time. The overview shows the latest visit with measurements and the three most recent completed or missed visits. Missing readings remain blank or marked as unrecorded. Health records shows up to 100 entries, with older visit details available in Visit history.
 
 ## Structure
 
