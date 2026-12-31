@@ -30,9 +30,8 @@ const guides = {
 }
 
 type Guide = keyof typeof guides
-type Panel = Guide | 'Sign in' | 'Create family account'
 
-function EntryDialog({ panel, close }: { panel: Panel; close: () => void }) {
+function EntryDialog({ panel, close }: { panel: Guide; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -49,12 +48,6 @@ function EntryDialog({ panel, close }: { panel: Panel; close: () => void }) {
           <h2 id="guide-title" className="text-2xl font-bold tracking-tight">{panel}</h2>
           <Button variant="ghost" size="icon" aria-label="Close" onClick={close}><X /></Button>
         </div>
-        {panel === 'Sign in' || panel === 'Create family account' ? (
-          <p className="leading-relaxed text-muted-foreground">
-            {panel === 'Sign in' ? 'Sign-in' : 'Family registration'} isn’t available in this preview yet.
-            You can explore two sample visits without an account.
-          </p>
-        ) : (
           <ol className="space-y-5">
             {guides[panel].map((step, i) => (
               <li key={step} className="flex gap-3 leading-relaxed">
@@ -63,7 +56,6 @@ function EntryDialog({ panel, close }: { panel: Panel; close: () => void }) {
               </li>
             ))}
           </ol>
-        )}
         <Button asChild className="mt-7 h-12 rounded-xl">
           <Link to="/preview">View sample readings <ArrowRight aria-hidden /></Link>
         </Button>
@@ -72,12 +64,16 @@ function EntryDialog({ panel, close }: { panel: Panel; close: () => void }) {
   )
 }
 
-export function LandingPage() {
-  const [panel, setPanel] = useState<Panel | null>(null)
+export function LandingPage({ signedIn }: { signedIn: boolean }) {
+  const [panel, setPanel] = useState<Guide | null>(null)
   const [expanded, setExpanded] = useState(false)
   const menu = useRef<HTMLButtonElement>(null)
 
-  function open(topic: Panel) {
+  useEffect(() => {
+    if (expanded) document.querySelector<HTMLButtonElement>('#guide-menu button')?.focus()
+  }, [expanded])
+
+  function open(topic: Guide) {
     if (expanded) menu.current?.focus()
     setExpanded(false)
     setPanel(topic)
@@ -99,8 +95,8 @@ export function LandingPage() {
             ))}
           </nav>
           <div className="landing-actions">
-            <button onClick={() => open('Sign in')}>Sign in</button>
-            <Button className="landing-action" onClick={() => open('Create family account')}>Get started</Button>
+            <Link to={signedIn ? '/account' : '/login'}>{signedIn ? 'My account' : 'Sign in'}</Link>
+            {!signedIn && <Button asChild className="landing-action"><Link to="/register">Get started</Link></Button>}
             <button ref={menu} aria-expanded={expanded} aria-controls="guide-menu"
               aria-label={expanded ? 'Close menu' : 'Open menu'}
               onClick={() => setExpanded(!expanded)} className="landing-menu">
@@ -117,7 +113,9 @@ export function LandingPage() {
             <h1 id="landing-title">Stay close to<br />your parents’<br /><span className="text-primary">care.</span></h1>
             <p className="landing-intro">Follow home visits, see the latest readings and hear from your family’s nurse, wherever you are.</p>
             <div className="landing-buttons">
-              <Button className="landing-action" onClick={() => open('Create family account')}>Create family account</Button>
+              <Button asChild className="landing-action">
+                <Link to={signedIn ? '/account' : '/register'}>{signedIn ? 'My account' : 'Create family account'}</Link>
+              </Button>
               <button className="inline-flex items-center gap-2 font-semibold text-primary" onClick={() => open('How it works')}>
                 How it works <ArrowRight aria-hidden />
               </button>

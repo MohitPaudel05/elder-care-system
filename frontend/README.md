@@ -14,7 +14,7 @@ npm.cmd run dev
 
 After the initial install, only the dev command is needed. Open [the local preview](http://127.0.0.1:5173/). Vite prints the actual URL if the port is busy.
 
-The preview works independently. To use **Check API connection**, run the [backend](../backend/README.md) with its HTTPS profile in a second terminal and a trusted ASP.NET development certificate. Vite proxies `/health` and `/api/` to `https://localhost:7045` using the system certificate store. To change the upstream, copy `.env.example` to `.env.local`, change `WECARE_API_TARGET` and restart Vite. Keep credentials and signing keys on the backend.
+The preview works independently. For account actions and **Check API connection**, run the [backend](../backend/README.md) with its HTTPS profile in a second terminal and a trusted ASP.NET development certificate. Vite proxies `/health` and `/api/` to `https://localhost:7045` using the system certificate store. To change the upstream, copy `.env.example` to `.env.local`, change `WECARE_API_TARGET` and restart Vite. Keep credentials and signing keys on the backend.
 
 If Node rejects the local self-signed certificate, export only the public certificate from the frontend directory and restart Vite. Repeat after renewing the ASP.NET developer certificate. The file is ignored by Git and is used only for the local HTTPS proxy.
 
@@ -23,12 +23,20 @@ New-Item -ItemType Directory -Force .certs
 dotnet dev-certs https --export-path .certs/localhost.pem --format PEM
 ```
 
+## Account flows
+
+- Use `/register` for a family account or `/login` for any existing account. Registration opens `/verify-email`. Signed-in users can return to verification from their account and request another token.
+- Use `/forgot-password` to request a token, then paste it into `/reset-password`. Both email flows require working backend mail delivery.
+- The API supplies the role through `/auth/me`. The protected routes `/family`, `/nurse` and `/admin` show account details pending dashboard development. The API enforces permissions.
+- The session lives in memory. Refreshing or closing the tab requires signing in again. Use **Sign out on all devices** to revoke sessions on the server.
+- Browser tests intercept the account API with fictional responses. They do not exercise PostgreSQL or SMTP.
+
 ## Structure
 
 - `src/index.css` defines the shared color palette, typography and radii. Inter is bundled locally.
 - `src/components/ui` contains the button, badge and card. `components.json` sets shadcn aliases. The WeCare wordmark lives in `src/components/Brand.tsx`.
 - `src/App.tsx` defines routes. The landing page uses an AI-generated illustration of a fictional home visit, stored locally as `public/home-visit.jpg`.
-- `src/api/client.ts` exports the same-origin Axios client for `/api/v1`. Authentication is a later feature.
+- `src/api/client.ts` exports the same-origin Axios client for `/api/v1`. `src/api/auth.ts` loads the authenticated profile and defines role destinations.
 - `src/main.tsx` sets up the router and query provider. The production host must route API and health requests to the backend and other client routes to index.html.
 
 ## Checks
